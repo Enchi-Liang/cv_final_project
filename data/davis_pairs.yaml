@@ -1,0 +1,19 @@
+# Evaluation set: DAVIS 2017 sequences with (source prompt, target prompt, object word for masks).
+# Chosen to overlap with clips used in DreamMotion / TokenFlow / Tune-A-Video papers.
+frames: 8
+stride: 2
+clips:
+  - {seq: bear,       obj: bear,   src: "a bear walking on rocks",                 tgt: "a polar bear walking on rocks"}
+  - {seq: blackswan,  obj: swan,   src: "a black swan swimming in a river",         tgt: "a white swan swimming in a river"}
+  - {seq: car-turn,   obj: car,    src: "a jeep driving on a mountain road",        tgt: "a red sports car driving on a mountain road"}
+  - {seq: dog,        obj: dog,    src: "a dog running in a yard",                  tgt: "a wolf running in a yard"}
+  - {seq: camel,      obj: camel,  src: "a camel walking in the desert",            tgt: "a horse walking in the desert"}
+  - {seq: elephant,   obj: elephant, src: "an elephant walking in the grass",       tgt: "a rhino walking in the grass"}
+  - {seq: flamingo,   obj: flamingo, src: "a flamingo standing in water",           tgt: "a pink origami flamingo standing in water"}
+  - {seq: goat,       obj: goat,   src: "a goat climbing on rocks",                 tgt: "a tiger climbing on rocks"}
+  - {seq: horsejump-high, obj: horse, src: "a horse jumping over a fence",          tgt: "a zebra jumping over a fence"}
+  - {seq: mallard-fly, obj: duck,  src: "a duck flying over water",                 tgt: "a bald eagle flying over water"}
+  - {seq: rhino,      obj: rhino,  src: "a rhino walking on dirt",                  tgt: "a triceratops walking on dirt"}
+  - {seq: cows,       obj: cow,    src: "a cow walking in a field",                 tgt: "a bison walking in a field"}
+  - {seq: boat,       obj: boat,   src: "a boat sailing on a river",                tgt: "a wooden viking ship sailing on a river"}
+  - {seq: kite-surf,  obj: person, src: "a man kite surfing on the sea",            tgt: "an astronaut kite surfing on the sea"}
