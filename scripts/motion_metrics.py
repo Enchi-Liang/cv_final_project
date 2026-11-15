@@ -23,4 +23,4 @@ for tag in a.tags:
         rows.append(dict(tag=tag, seq=c["seq"], **r)); print(tag, c["seq"], r, flush=True)
     with open(Path("results") / f"motion_{tag}.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys())); w.writeheader(); w.writerows(rows)
-    print("MEAN", tag, {k: round(st.mean(x[k] for x in rows if x[k] == x[k]), 4) for k in ["motion_fidelity", "track_err_px"]})
+    print("MEAN", tag, {k: round(st.mean(x[k] for x in rows if x[k] == x[k]), 4) for k in ["motion_fidelity", "track_err_px", "mf_dmt"]})

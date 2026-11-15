@@ -1,0 +1,10 @@
+# Validation split for hyper-parameter choices (disjoint from davis_pairs16.yaml).
+frames: 16
+stride: 2
+data_dir: data/davis16
+mask_dir: data/davis_masks16
+clips:
+  - {seq: horsejump-low, obj: horse, src: "a horse jumping over a fence",          tgt: "a white unicorn jumping over a fence"}
+  - {seq: car-shadow, obj: car,    src: "a car driving on a street",                tgt: "a yellow taxi driving on a street"}
+  - {seq: parkour,    obj: man,    src: "a man doing parkour",                      tgt: "a robot doing parkour"}
+  - {seq: mallard-water, obj: duck, src: "a duck swimming in water",                tgt: "a yellow rubber duck floating in water"}

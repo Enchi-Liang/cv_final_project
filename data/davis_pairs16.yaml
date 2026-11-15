@@ -1,0 +1,34 @@
+# Paper setting (DreamMotion Sec. 4 / Table 1): 26 text-video pairs, 16 frames, Zeroscope 576x320.
+# 14 clips of data/davis_pairs.yaml (same prompts) + 12 further DAVIS 2017 sequences, one appearance edit each.
+# Tuning is done on data/davis_val16.yaml (4 disjoint sequences), never on these.
+frames: 16
+stride: 2
+data_dir: data/davis16
+mask_dir: data/davis_masks16
+clips:
+  - {seq: bear,       obj: bear,   src: "a bear walking on rocks",                 tgt: "a polar bear walking on rocks"}
+  - {seq: blackswan,  obj: swan,   src: "a black swan swimming in a river",         tgt: "a white swan swimming in a river"}
+  - {seq: car-turn,   obj: car,    src: "a jeep driving on a mountain road",        tgt: "a red sports car driving on a mountain road"}
+  - {seq: dog,        obj: dog,    src: "a dog running in a yard",                  tgt: "a wolf running in a yard"}
+  - {seq: camel,      obj: camel,  src: "a camel walking in the desert",            tgt: "a horse walking in the desert"}
+  - {seq: elephant,   obj: elephant, src: "an elephant walking in the grass",       tgt: "a rhino walking in the grass"}
+  - {seq: flamingo,   obj: flamingo, src: "a flamingo standing in water",           tgt: "a pink origami flamingo standing in water"}
+  - {seq: goat,       obj: goat,   src: "a goat climbing on rocks",                 tgt: "a tiger climbing on rocks"}
+  - {seq: horsejump-high, obj: horse, src: "a horse jumping over a fence",          tgt: "a zebra jumping over a fence"}
+  - {seq: mallard-fly, obj: duck,  src: "a duck flying over water",                 tgt: "a bald eagle flying over water"}
+  - {seq: rhino,      obj: rhino,  src: "a rhino walking on dirt",                  tgt: "a triceratops walking on dirt"}
+  - {seq: cows,       obj: cow,    src: "a cow walking in a field",                 tgt: "a bison walking in a field"}
+  - {seq: boat,       obj: boat,   src: "a boat sailing on a river",                tgt: "a wooden viking ship sailing on a river"}
+  - {seq: kite-surf,  obj: person, src: "a man kite surfing on the sea",            tgt: "an astronaut kite surfing on the sea"}
+  - {seq: bus,        obj: bus,    src: "a bus driving on a city street",           tgt: "a red fire truck driving on a city street"}
+  - {seq: car-roundabout, obj: car, src: "a car driving around a roundabout",       tgt: "a police car driving around a roundabout"}
+  - {seq: koala,      obj: koala,  src: "a koala climbing on a tree",               tgt: "a red panda climbing on a tree"}
+  - {seq: sheep,      obj: sheep,  src: "sheep walking on the grass",               tgt: "alpacas walking on the grass"}
+  - {seq: gold-fish,  obj: fish,   src: "goldfish swimming in a fish tank",         tgt: "clownfish swimming in a fish tank"}
+  - {seq: tractor-sand, obj: tractor, src: "a tractor driving on sand",             tgt: "a military tank driving on sand"}
+  - {seq: lucia,      obj: woman,  src: "a woman walking in a park",                tgt: "a silver robot walking in a park"}
+  - {seq: hike,       obj: person, src: "a man hiking in the mountains",            tgt: "a knight in armor hiking in the mountains"}
+  - {seq: dance-twirl, obj: woman, src: "a woman dancing in a hall",                tgt: "a marble statue dancing in a hall"}
+  - {seq: train,      obj: train,  src: "a train moving on the tracks",             tgt: "a steam locomotive moving on the tracks"}
+  - {seq: pigs,       obj: pig,    src: "pigs walking in a pen",                    tgt: "wild boars walking in a pen"}
+  - {seq: cat-girl,   obj: cat,    src: "a girl playing with a cat",                tgt: "a girl playing with a tiger cub"}

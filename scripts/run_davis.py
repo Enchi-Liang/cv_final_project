@@ -12,12 +12,17 @@ p = argparse.ArgumentParser()
 p.add_argument("--tag", required=True)
 p.add_argument("--method", choices=["dreammotion", "ddim_swap", "tokenflow"], default="dreammotion")
 p.add_argument("--pairs", default="data/davis_pairs.yaml")
-p.add_argument("--masks", default="data/davis_masks", help="dir with <seq>/ masks; '' = no masks")
+p.add_argument("--masks", default=None, help="dir with <seq>/ masks; '' = no masks (default: pairs file mask_dir or data/davis_masks)")
+p.add_argument("--config", default="configs/default.yaml", help="video/edit config passed to run_edit.py / baseline_ddim_swap.py")
+p.add_argument("--tf_tag", default="tokenflow", help="outputs/<tf_tag>/ holds TokenFlow results (method tokenflow)")
 p.add_argument("--set", nargs="*", default=[])
 p.add_argument("--only", nargs="*", default=None)
 p.add_argument("--seed", type=int, default=0)
 a = p.parse_args()
 cfg = yaml.safe_load(open(a.pairs))
+data_dir = cfg.get("data_dir", "data/davis")
+if a.masks is None:
+    a.masks = cfg.get("mask_dir", "data/davis_masks")
 py = sys.executable
 Path("results").mkdir(exist_ok=True)
 from dreammotion.metrics import Evaluator
@@ -26,17 +31,17 @@ rows = []
 for c in cfg["clips"]:
     if a.only and c["seq"] not in a.only:
         continue
-    out = Path("outputs") / ("tokenflow" if a.method == "tokenflow" else a.tag) / c["seq"]
+    out = Path("outputs") / (a.tf_tag if a.method == "tokenflow" else a.tag) / c["seq"]
     if a.method == "tokenflow" and not (out / "edited.mp4").exists():
         print("missing tokenflow output for", c["seq"]); continue
     if not (out / "edited.mp4").exists():
         if a.method == "dreammotion":
-            cmd = [py, "scripts/run_edit.py", "--video", f"data/davis/{c['seq']}", "--src", c["src"], "--tgt", c["tgt"], "--out", str(out), "--set", f"seed={a.seed}", *a.set]
+            cmd = [py, "scripts/run_edit.py", "--config", a.config, "--video", f"{data_dir}/{c['seq']}", "--src", c["src"], "--tgt", c["tgt"], "--out", str(out), "--set", f"seed={a.seed}", *a.set]
             mdir = Path(a.masks) / c["seq"] if a.masks else None
             if mdir and mdir.exists():
                 cmd += ["--mask", str(mdir)]
         else:
-            cmd = [py, "scripts/baseline_ddim_swap.py", "--video", f"data/davis/{c['seq']}", "--src", c["src"], "--tgt", c["tgt"], "--out", str(out)]
+            cmd = [py, "scripts/baseline_ddim_swap.py", "--config", a.config, "--video", f"{data_dir}/{c['seq']}", "--src", c["src"], "--tgt", c["tgt"], "--out", str(out)]
         print(">>", " ".join(cmd), flush=True)
         subprocess.run(cmd, check=True)
     ev = ev or Evaluator()

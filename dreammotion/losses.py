@@ -46,6 +46,24 @@ def temporal_self_similarity(k: torch.Tensor) -> torch.Tensor:
     return m @ m.T
 
 
+def _frame_ssm_mse(kt_i: torch.Tensor, ks_i: torch.Tensor) -> torch.Tensor:
+    return F.mse_loss(spatial_self_similarity(kt_i[None]), spatial_self_similarity(ks_i[None]))
+
+
+def _spatial_ssm_mse_chunked(kt: torch.Tensor, ks: torch.Tensor) -> torch.Tensor:
+    """== F.mse_loss(spatial_self_similarity(kt), spatial_self_similarity(ks)), computed frame by frame under
+    gradient checkpointing so only one (HW x HW) map is alive at a time (16 frames x 2880^2 fp32 OOMs on 16 GB)."""
+    from torch.utils.checkpoint import checkpoint
+    n = kt.shape[0]
+    total = torch.zeros((), device=kt.device)
+    for i in range(n):
+        if kt.requires_grad:
+            total = total + checkpoint(_frame_ssm_mse, kt[i], ks[i], use_reentrant=False)
+        else:
+            total = total + _frame_ssm_mse(kt[i], ks[i])
+    return total / n
+
+
 def ssm_losses(keys_tgt: list[torch.Tensor], keys_src: list[torch.Tensor], num_frames: int, max_tokens: int = 4096) -> tuple[torch.Tensor, torch.Tensor]:
     """Spatial (S-SSM) and temporal (T-SSM) self-similarity matching, averaged over recorded layers.
 
@@ -59,6 +77,6 @@ def ssm_losses(keys_tgt: list[torch.Tensor], keys_src: list[torch.Tensor], num_f
         kt, ks = _cond_half(kt, num_frames), _cond_half(ks, num_frames).detach()
         t_loss = t_loss + F.mse_loss(temporal_self_similarity(kt), temporal_self_similarity(ks))
         if kt.shape[1] <= max_tokens:
-            s_loss = s_loss + F.mse_loss(spatial_self_similarity(kt), spatial_self_similarity(ks))
+            s_loss = s_loss + _spatial_ssm_mse_chunked(kt, ks)
             n_s += 1
     return s_loss / max(n_s, 1), t_loss / len(keys_tgt)

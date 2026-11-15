@@ -1,0 +1,36 @@
+# Paper setting: 16 frames (DreamMotion Sec. 4); everything else as default.yaml
+video:
+  num_frames: 16
+  height: 320
+  width: 576
+  start: 0
+  stride: 1
+  fps: 8
+edit:
+  steps: 200
+  lr: 0.4
+  guidance_scale: 9.0
+  t_min: 0.05
+  t_max: 0.95
+  lambda_dds: 1.0
+  dds_weighting: dds
+  dds_grad_scale: 2000.0
+  lambda_s: 1.0
+  lambda_t: 1.0
+  ssm_layers: null
+  ssm_every: 1
+  ssm_loss_scale: 1000000.0
+  ssm_t_max: 1.0
+  ssm_mask_grad: false
+  ssm_grad_clip: 0.0
+  checkpointing: true
+  seed: 0
+  log_every: 20
+  save_every: 0
+  distill: dds
+  lora_rank: 4
+  lora_lr: 0.0001
+  lora_train_src: true
+  noise_mode: random
+  inv_steps: 50
+  inv_cfg: 1.0

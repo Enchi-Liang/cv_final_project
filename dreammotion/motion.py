@@ -56,4 +56,23 @@ class MotionFidelity:
             mf = 0.5 * (C.max(0).values.mean() + C.max(1).values.mean()).item()
         vis = vs.all(0)
         err = (ts[:, vis] - te[:, vis]).norm(dim=-1).mean().item() if vis.any() else float("nan")
-        return dict(motion_fidelity=mf, track_err_px=err, n_moving=int(moving_s.sum()))
+        out = dict(motion_fidelity=mf, track_err_px=err, n_moving=int(moving_s.sum()))
+        out["mf_dmt"] = self.dmt_official(src, edit)
+        return out
+
+    @torch.no_grad()
+    def dmt_official(self, src: np.ndarray, edit: np.ndarray, grid_size: int = 55) -> float:
+        """Motion-fidelity score exactly as in DMT's motion_fidelity_score.py (the metric DreamMotion reports):
+        55x55 CoTracker grid, no mask, no visibility / motion filtering, edit tracks are the rows,
+        identity subtracted from the similarity matrix, mean over rows of the row max.
+        Only change: eps=1e-6 in the normalisation (the original divides 0/0 for static points -> NaN)."""
+        def tr(v):
+            x = torch.from_numpy(np.ascontiguousarray(v[..., :3])).permute(0, 3, 1, 2)[None].float().to(self.device)
+            t, _ = self.model(x, grid_size=grid_size)
+            return t[0].permute(1, 0, 2)  # (N, T, 2)
+        te, ts = tr(edit), tr(src)
+        de = F.normalize(te[:, 1:] - te[:, :-1], dim=-1, eps=1e-6)
+        ds = F.normalize(ts[:, 1:] - ts[:, :-1], dim=-1, eps=1e-6)
+        S = torch.einsum("ntc,mtc->nmt", de, ds).mean(-1)
+        S = S - torch.eye(S.shape[0], device=S.device)
+        return S.max(dim=1).values.mean().item()

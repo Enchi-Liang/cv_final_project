@@ -57,8 +57,8 @@ Backbone：**Zeroscope v2 576w**（latent T2V，非級聯；已在 HF 上）。�
 - [x] Baseline：TokenFlow 與 DDIM inversion + word swap，都跑完 14 支。
 
 ### 4.2 延伸（創意分，做到哪算哪）
-- [x] **VSD-Motion**：已實作（`distill: vsd|dvsd`）。初步結果比 DDS 差（更飽和、mask 邊緣光暈）；原因是 LoRA 擬合當前 latent 後退化成無校正的 SDS。lr / CFG 掃描進行中。
-- [~] **SDI-Motion**：已實作（`noise_mode: inverted`，原影片 DDIM 反演一次快取 50 個 t 的噪聲）。14 支評估進行中。
+- [x] **VSD-Motion**：已實作（`distill: vsd|dvsd`）。初步結果比 DDS 差（更飽和、mask 邊緣光暈）；原因是 LoRA 擬合當前 latent 後退化成無校正的 SDS。lr 0.1 / CFG 9 在 14 支上外觀保留最佳、CLIP-T 持平、CLIP-F 略降；對 DDS 過飽和案例有效。
+- [x] **SDI-Motion**：已實作並評估 14 支，全面退步（負面結果，原因已分析）。
 - [ ] 三者在同一組影片/指標下比較 → 成為報告 Experiments 的核心表。
 
 ### 4.3 不做
