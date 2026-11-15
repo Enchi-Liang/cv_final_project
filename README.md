@@ -122,5 +122,5 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 | `scripts/` | 單支編輯、DAVIS 批次、baseline、指標、掃描腳本 |
 | `results/` | 各方法 CSV、`NOTES.md`（完整實驗紀錄）、`REPORT.md`（進度報告） |
 | `docs/` | 課程講義（期末報告格式要求） |
-| `report/` | CVPR 格式四頁期末報告（`main.tex`、`main.bib`、`figs/`、`make_figs.py`；`latexmk -pdf main.tex` 編譯） |
+| `report/` | CVPR 格式四頁期末報告（`main.tex`、`main.bib`、`figs/`、`make_figs.py`；`latexmk -xelatex main.tex` 編譯；中文作者名靠 xeCJK + Noto Serif CJK TC，正文用 Nimbus Roman） |
 | 外部程式碼 | `data/TokenFlow`（加了 imageio shim）、`data/co-tracker-dl/co-tracker`（CoTracker3，固定版本） |

@@ -8,6 +8,11 @@
 \usepackage{amsmath,amssymb}
 \usepackage{xcolor}
 \usepackage{microtype}
+% Chinese author names: compile with xelatex (latexmk -xelatex main.tex)
+\usepackage{fontspec}
+\setmainfont{NimbusRoman}[Path=/usr/share/fonts/opentype/urw-base35/, Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold, ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic]
+\usepackage{xeCJK}
+\setCJKmainfont{Noto Serif CJK TC}
 \usepackage[pagebackref,breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
 \definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
 
@@ -22,9 +27,8 @@
 
 \title{Reproducing DreamMotion: Space-Time Self-Similar Score Distillation for\\Zero-Shot Video Editing, and What Happens When You Swap the Distillation Term}
 
-\author{Author Name (Student ID)\\
-National Yang Ming Chiao Tung University\\
-{\tt\small author@nycu.edu.tw}
+\author{吳堃瑋 (315551039) \quad 洪碩廷 (314553006) \quad 鄭芃予 (314581012) \quad 梁恩齊 (315552050)\\
+National Yang Ming Chiao Tung University
 }
 
 \begin{document}
@@ -121,7 +125,7 @@ Baselines: TokenFlow (official code, SD~2.1 + PnP) and DDIM inversion with word 
 
 \begin{table*}[t]
 \centering\small
-\setlength{\tabcolsep}{3.5pt}
+\setlength{\tabcolsep}{2.5pt}
 \caption{\textbf{Main results on 14 DAVIS clips} (mean over clips). The source row gives the metric floor/ceiling for an untouched video. DreamMotion rows are our reproduction. $\pm$ denotes the std over clips for the two most informative columns.}
 \label{tab:main}
 \begin{tabular}{llcccccc}
