@@ -143,3 +143,26 @@ Reading: on camel (the DDS over-saturation case) **VSD at lr 0.1 / CFG 9 removes
 brown horse**, with higher CLIP-T and lower deviation than DDS. On dog (where DDS is already good) VSD lr 0.1 adds a
 faint halo at the mask border and loses a little CLIP-F. CFG 3 makes every method too weak at 200 steps.
 => candidate recipe for the extension: VSD, lr 0.1, CFG 9. Running on all 14 clips next (tag dm_vsd01).
+
+## 2026-11-14 — Extensions on all 14 clips (final)
+| method | CLIP-T ↑ | CLIP-F ↑ | Frame-LPIPS ↓ | LPIPS to src ↓ | Motion fidelity ↑ | Track err px ↓ |
+|---|---|---|---|---|---|---|
+| DDS (DreamMotion w/o SSM) | 0.299 | 0.961 | 0.147 | 0.178 | 0.985 | 2.60 |
+| DreamMotion full (stab. SSM) | 0.299 | 0.961 | 0.148 | 0.169 | 0.982 | 2.22 |
+| **VSD, lr 0.1, CFG 9** | **0.301** | 0.953 | 0.158 | **0.161** | 0.980 | 2.67 |
+| SDI-style inverted noise | 0.268 | 0.942 | 0.156 | 0.269 | 0.971 | 3.53 |
+
+* VSD (lr 0.1): best appearance preservation of all methods and equal CLIP-T, at a small cost in temporal
+  consistency (CLIP-F −0.008). Per clip it wins where DDS over-saturates (camel, rhino, elephant, bear, blackswan,
+  mallard: CLIP-T +0.01…+0.04, LPIPS-to-src −0.03…−0.08) and loses where DDS is already clean (dog, goat,
+  horsejump: CLIP-F −0.03…−0.04, mild flicker / halo). Complementary to DDS rather than a replacement.
+* SDI-style noise (cached DDIM inversion of the source, one noise per t) is worse on every metric: DDS relies on
+  averaging over fresh noise shared by both branches; a fixed per-t noise removes that averaging and biases the
+  gradient. Negative result; kept in the report.
+* kite-surf track error (16-23 px for every method incl. the source-vs-source tracking on water) is a CoTracker
+  failure on the sea surface, not an editing artifact; it dominates the ± of the track-error column.
+
+## 2026-11-15 — Validation sweep (data/davis_val16.yaml, 16 frames, seed 0) — IN PROGRESS
+Run by `scripts/val16_sweep.sh`. Partial snapshot; numbers are not final.
+* Done: `v16_dds_lr04`, `v16_dds_lr08`, `v16_dds_lr16` (lr 0.4 best), `v16_full_c02`.
+* Pending: `v16_full_c05`, `v16_full_c05_allt`, then `paper_metrics.py` / `motion_metrics.py` over all six tags.
