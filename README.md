@@ -1,5 +1,44 @@
 # DreamMotion 復現：以時空自相似 Score Distillation 做 Zero-Shot 影片編輯
 
+> ## 📌 最新進度（2026-12-13，branch `p16-runs`）
+>
+> **Proposal 要求的實驗（seed 0）已全部完成**：16 幀、26 組 DAVIS text–video pairs，7 個方法都用同一份資料
+> （`data/davis_pairs16.yaml`），四項指標也都用同一支腳本算（`scripts/paper_metrics.py`、`scripts/motion_metrics.py`）。
+>
+> - 📊 完整表格、設定與分析：[`results/P16_RUN_NOTES.md`](results/P16_RUN_NOTES.md)
+> - 🎬 結果影片（105 MB）：[Release `p16-videos-20261213`](https://github.com/Enchi-Liang/cv_final_project/releases/tag/p16-videos-20261213)，
+>   解壓後先看 `compare/`，每段一支對比影片：原片加 7 個方法。
+>
+> | 方法 | Text-Align ↑ | Frame-Con ↑ | Motion-Fidelity ↑ | Frame-LPIPS ↓ | 軌跡誤差 px ↓ |
+> |---|---|---|---|---|---|
+> | 原影片（參考） | 0.199 | 0.971 | 1 | 0 | – |
+> | V-DDS only | 0.256 | 0.963 | 0.971 | 0.159 | 2.26 |
+> | V-DDS + S-SSM | 0.255 | 0.963 | 0.972 | 0.154 | 2.20 |
+> | **Full（DreamMotion）** | 0.255 | 0.962 | 0.971 | 0.154 | 2.12 |
+> | VSD（延伸） | 0.249 | 0.957 | 0.970 | 0.149 | 2.63 |
+> | SDI（延伸） | 0.227 | 0.959 | 0.957 | 0.285 | 5.90 |
+> | TokenFlow | 0.276 | 0.964 | 0.970 | 0.350 | 2.48 |
+> | DDIM swap | 0.269 | 0.971 | 0.772 | 0.552 | 37.3 |
+>
+> Text-Align 的 CLIP 分數定義跟論文不同，絕對值不能直接比較，只能比較我們自己各方法之間的高低。
+> Frame-LPIPS 指的是編輯結果和原影片之間的 LPIPS。
+>
+> **重點**
+> 1. **有重現**：DreamMotion 保留原片的能力遠勝 TokenFlow（LPIPS 0.154 vs 0.350），也遠勝 DDIM swap，而且動作保真度
+>    不輸。我們的 TokenFlow 跑出 0.350，論文是 0.343，代表 baseline 和指標定義都對得上。
+> 2. **只部分重現**：SSM 的效果方向正確（26 段裡有 24 段 LPIPS 下降，p ≈ 1e-5），但幅度很小。論文中 V-DDS → Full
+>    的動作保真度是 0.843 → 0.926，我們 V-DDS 單獨就已經 0.971，呈現天花板效應。可能原因：有 mask、編輯幅度小
+>    （LPIPS 0.15，論文約 0.30），而且指標被沒有編輯到的背景主導。
+> 3. **延伸實驗**：VSD 和原片最接近，但有雜訊；SDI 明顯比 DDS 差。
+>
+> **還在跑**（預計 2026-12-14 中午前後完成）：Full / V-DDS / V-DDS + S-SSM 的 seed 1–2（之後會給 mean ± std）、
+> IMP（放寬 SSM 穩定化限制，只跑 seed 0），以及**強編輯分析**：拿掉 mask 並加大編輯幅度，測試 SSM 能不能把被破壞的
+> 動作救回來，用來解釋第 2 點。這兩項是額外分析，不是 proposal 要求的。
+>
+> **待組內決定**：Proposal 寫的是 DAVIS + WebVid，但目前 26 組全部來自 DAVIS，WebVid 要補還是在報告中註明？
+>
+> 以下 Abstract 之後的內容是舊版草稿（8 幀、14 段），寫報告時要換成上面的 16 幀結果。
+
 > 期末專題類別：**[復現]** 為主、**[量變]** 延伸｜原論文：DreamMotion（Jeong et al., ECCV 2024，無公開程式碼）
 > 格式依課程要求（`docs/lecture_0.pdf`）：Title / Abstract / Introduction / Related Work / Method / Experiments / Conclusion / References
 
