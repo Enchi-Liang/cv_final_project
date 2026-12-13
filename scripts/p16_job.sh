@@ -26,6 +26,12 @@ metrics() { local pairs=$1; shift
             $PY scripts/motion_metrics.py $pairs --tags "$@"; }
 run16() { local tag=$1 seed=$2; shift 2; $R16 --tag $tag --seed $seed --set "$@" && metrics "$P16" $tag; }
 
+# --- IMP is an extra analysis beyond the proposal: seed 0 only (decided 2026-12-13, IMP is ~2x slower than Full).
+if [[ $job == p16_imp_s1 || $job == p16_imp_s2 ]]; then
+  echo "[$(date '+%F %T')] SKIP $job (IMP runs seed 0 only)" >> logs/jobs.log
+  exit 0
+fi
+
 # --- p16_impdds_sK: IMP_DDS sets lambda_s = lambda_t = 0, so dreammotion/optimize.py never runs the SSM branch
 # (use_ssm=False) and ssm_t_max / ssm_grad_clip / ssm_mask_grad have no effect: the run is identical to p16_dds_sK
 # (same lr 0.4, same seed). Reuse p16_dds_sK's results instead of recomputing (no GPU used).
@@ -57,13 +63,26 @@ gpu_ok_for_extra() {   # prints "used free ours" and returns 0 if an extra job b
   local others=$((used - ours)) free=$((total - used - m * 15000))
   [ $others -lt $OTHERS_MB ] && [ $free -ge $FREE_MB ]
 }
+# Priority: queue-2 / paper jobs first. A low-priority job (LOWPRIO=1: p16_sssm_s1/s2 here, every strong_job.sh job)
+# takes a free slot only while no high-priority p16 job is waiting for one, i.e. a p16_job.sh whose tag has no running
+# driver process (impdds copies and skipped imp seeds never need a slot and are ignored).
+hi_waiting() {
+  local j
+  for j in $(pgrep -fa "^/bin/bash scripts/p16_job.sh" | awk '{print $NF}'); do
+    case $j in p16_sssm_s1|p16_sssm_s2|p16_impdds_s*|p16_imp_s1|p16_imp_s2) continue ;; esac
+    pgrep -f "scripts/(run_davis|run_tokenflow|paper_metrics|motion_metrics)\.py .*$j( |\$)" > /dev/null || return 0
+  done
+  return 1
+}
+LOWPRIO=0; [[ $job == p16_sssm_s1 || $job == p16_sssm_s2 ]] && LOWPRIO=1
 acquire() {
   mkdir -p logs/slots; exec 8>logs/slots/mutex
   while :; do
     flock 8
-    n=$(pgrep -fc 'scripts/(run_davis|run_tokenflow|paper_metrics|motion_metrics)\.py')
+    n=$(pgrep -fc 'scripts/(run_davis|run_tokenflow|paper_metrics|motion_metrics|motion_metrics_obj)\.py')
     m=$(find logs/slots -name 'start.*' -mmin -3 | wc -l)
     k=$((n + m))
+    if [ $LOWPRIO = 1 ] && hi_waiting; then flock -u 8; sleep 60; continue; fi
     if [ $k -lt $MAXJ ] || { [ $k -lt $MAXJ_HI ] && gpu_ok_for_extra $m; }; then
       touch logs/slots/start.$$; flock -u 8
       [ $k -ge $MAXJ ] && echo "[$(date '+%F %T')] EXTRA slot for $job (ours running: $k, GPU idle enough)" >> logs/jobs.log
@@ -97,7 +116,7 @@ case $job in
   p16_imp_s[0-2])    run16 $job ${job: -1} ${IMP:?run select_imp.py first} ;;
   p16_impdds_s[0-2]) run16 $job ${job: -1} ${IMP_DDS:?run select_imp.py first} ;;
   # --- ablation from the proposal: V-DDS + S-SSM only (FULL with T-SSM off) ---
-  p16_sssm_s0) run16 $job 0 lr=0.4 lambda_s=1e4 lambda_t=0 ssm_t_max=0.5 ssm_mask_grad=true ssm_grad_clip=0.2 ;;
+  p16_sssm_s[0-2]) run16 $job ${job: -1} lr=0.4 lambda_s=1e4 lambda_t=0 ssm_t_max=0.5 ssm_mask_grad=true ssm_grad_clip=0.2 ;;
   # --- optional extensions (same settings as the 8-frame dm_vsd01 / dm_sdi) ---
   p16_vsd01_s0) run16 $job 0 lr=0.1 guidance_scale=9 lambda_s=0 lambda_t=0 distill=vsd ;;
   p16_sdi_s0)   run16 $job 0 lr=0.4 lambda_s=0 lambda_t=0 noise_mode=inverted ;;

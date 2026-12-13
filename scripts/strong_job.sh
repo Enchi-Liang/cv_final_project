@@ -30,10 +30,21 @@ gpu_ok_for_extra() {
   local others=$((used - ours)) free=$((total - used - m * 15000))
   [ $others -lt $OTHERS_MB ] && [ $free -ge $FREE_MB ]
 }
+# Priority: every strong-edit job is low priority. It takes a free slot only while no high-priority p16 job (queue 2
+# etc.) is waiting for one, i.e. a p16_job.sh whose tag has no running driver process (same rule as p16_job.sh).
+hi_waiting() {
+  local j
+  for j in $(pgrep -fa "^/bin/bash scripts/p16_job.sh" | awk '{print $NF}'); do
+    case $j in p16_sssm_s1|p16_sssm_s2|p16_impdds_s*|p16_imp_s1|p16_imp_s2) continue ;; esac
+    pgrep -f "scripts/(run_davis|run_tokenflow|paper_metrics|motion_metrics)\.py .*$j( |\$)" > /dev/null || return 0
+  done
+  return 1
+}
 acquire() {
   mkdir -p logs/slots; exec 8>logs/slots/mutex
   while :; do
     flock 8
+    if hi_waiting; then flock -u 8; sleep 60; continue; fi
     n=$(pgrep -fc "$DRIVERS")
     m=$(find logs/slots -name 'start.*' -mmin -3 | wc -l)
     k=$((n + m))
