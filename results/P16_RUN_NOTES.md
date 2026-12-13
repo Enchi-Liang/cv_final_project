@@ -53,7 +53,7 @@ Solo reference: Full on bear 290 s, 11.2 GB.
 
 Observations so far:
 - Reproduced: the pipeline edits (23/26 clips gain > 0.03 CLIP-T), keeps motion far better than DDIM swap, and SSM
-  lowers LPIPS-to-source in 24/26 clips vs V-DDS only (sign test p ≈ 1e-5).
+  lowers LPIPS-to-source in 25/26 clips vs V-DDS only (sign test p ≈ 8e-7).
 - Not reproduced: the paper's large motion-fidelity gain from SSM (0.843 → 0.926). Here V-DDS alone is already at
   0.971: masked, mild edits (LPIPS ≈ 0.15 vs ≈ 0.30 in the paper) do not break the motion, and the 55x55 whole-frame
   metric is dominated by the unedited background (background-only score ≈ 0.9998 on bear).
