@@ -1,4 +1,6 @@
-% CVPR 2026 author-kit style; compile with: latexmk -pdf main.tex
+% CVPR 2026 author-kit style. Compile with XeLaTeX (CJK author names), e.g. `tectonic main.tex` or `latexmk -xelatex main.tex`.
+% Tables and quoted numbers are generated from results/*.csv by scripts/make_report_tables.py (tables/*.tex);
+% figures by scripts/make_report_figs16.py. The 8-frame draft of 2026-11 is in git history (commit 1800a96).
 \documentclass[10pt,twocolumn,letterpaper]{article}
 \usepackage[pagenumbers]{cvpr}
 
@@ -8,6 +10,8 @@
 \usepackage{amsmath,amssymb}
 \usepackage{xcolor}
 \usepackage{microtype}
+\usepackage{xeCJK}
+\setCJKmainfont{Noto Serif CJK TC}
 \usepackage[pagebackref,breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
 \definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
 
@@ -18,181 +22,139 @@
 \newcommand{\eps}{\boldsymbol{\epsilon}}
 \newcommand{\z}{\mathbf{z}}
 \newcommand{\m}{\mathbf{m}}
-\DeclareMathOperator{\stopgrad}{sg}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\input{tables/numbers}
 
-\title{Reproducing DreamMotion: Space-Time Self-Similar Score Distillation for\\Zero-Shot Video Editing, and What Happens When You Swap the Distillation Term}
+\title{Reproducing DreamMotion: Space-Time Self-Similar Score Distillation\\for Zero-Shot Video Editing}
 
-\author{Author Name (Student ID)\\
-National Yang Ming Chiao Tung University\\
-{\tt\small author@nycu.edu.tw}
-}
+\author{吳堃瑋 (315551039)\quad 洪碩廷 (314553006)\quad 鄭芃予 (314581012)\quad 梁恩齊 (315552050)\\
+Group 18, National Yang Ming Chiao Tung University}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-DreamMotion~\cite{jeong2024dreammotion} edits the appearance of a real video with a pretrained text-to-video diffusion model and no training: the video latent is optimised with a video version of Delta Denoising Score (V-DDS), while space-time self-similarity losses on decoder self-attention features (S-SSM, T-SSM) keep the structure and motion of the source.
-The paper has no public code. We re-implement it from scratch on Zeroscope~v2 and evaluate on 14 DAVIS clips against TokenFlow and DDIM inversion with prompt swap, adding a DMT-style motion-fidelity metric.
-Our reproduction is the only method that preserves both appearance (LPIPS to source 0.17 vs.\ 0.37 for TokenFlow) and motion (fidelity 0.98, trajectory error 2.2\,px vs.\ 15\,px for DDIM swap).
-The self-similarity terms, however, are unstable as written: wherever their gradient is comparable to V-DDS they turn into high-frequency noise. With three stabilisers they improve structure preservation by 5\%, the direction the paper claims but a much smaller effect.
-As an extension we replace V-DDS with Variational Score Distillation (VSD) and with SDI-style inverted noise: VSD at a reduced learning rate removes DDS's over-saturation and gives the best appearance preservation overall at a small cost in temporal consistency, while inverted noise is worse on every metric, and we explain why.
+DreamMotion~\cite{jeong2024dreammotion} edits the appearance of a real video with a frozen text-to-video diffusion model: the video latent is optimised with a video Delta Denoising Score (V-DDS), while space-time self-similarity losses on decoder self-attention features (S-SSM, T-SSM) keep the structure and motion of the source.
+The paper releases no code. We re-implement it on Zeroscope~v2 and follow its protocol: \nPairs{} text--video pairs, 16 frames, and its four metrics (Text-Align, Frame-Con, Motion-Fidelity, Frame-LPIPS), against TokenFlow and DDIM inversion with word swap.
+The paper's main claim reproduces: DreamMotion preserves the source far better than both baselines (Frame-LPIPS \lpFull{} vs.\ \lpTf{} for TokenFlow and \lpDdim{} for DDIM swap) without losing motion, and our TokenFlow matches the paper's (\lpTf{} vs.\ 0.343).
+The ablation reproduces only in direction: the SSM terms need stabilisation the paper does not describe, and then lower Frame-LPIPS on \ssmWins{} of \ssmN{} clips but by a few percent, while the paper's large motion-fidelity gain does not appear because V-DDS alone already scores \mfDds{}. \todo{one sentence on the IMP / strong-edit outcome.}
+As an extension we replace V-DDS by VSD, which removes DDS's over-saturation, and by SDI-style inverted noise, which fails.
 \end{abstract}
 
 \section{Introduction}
-Zero-shot text-driven video editing asks a pretrained diffusion model to change \emph{what} is in a video (a dog becomes a wolf) while keeping \emph{where} things are and \emph{how} they move.
-Inversion-based methods such as TokenFlow~\cite{geyer2024tokenflow} or DDIM inversion with a prompt swap~\cite{song2021ddim} re-generate the whole clip from inverted noise, so layout and motion survive only as far as the inversion is faithful.
-Score-distillation methods instead treat the source latent as the optimisation variable and move it only in the direction the text asks for.
-DreamMotion~\cite{jeong2024dreammotion} (ECCV~2024) is the representative of this family for video: a video Delta Denoising Score (V-DDS)~\cite{hertz2023dds} injects the target appearance, and two self-similarity losses on UNet self-attention keys, a spatial one (S-SSM) and a temporal one (T-SSM), regularise structure and motion.
+Zero-shot text-driven video editing asks a pretrained diffusion model to change \emph{what} is in a video (a goat becomes a tiger) while keeping \emph{where} things are and \emph{how} they move.
+Inversion-based methods such as TokenFlow~\cite{geyer2024tokenflow} or DDIM inversion with a prompt swap~\cite{song2021ddim} regenerate the clip from inverted noise, so layout and motion survive only as far as the inversion is faithful.
+DreamMotion~\cite{jeong2024dreammotion} (ECCV~2024) instead treats the source latent as the optimisation variable: a video DDS~\cite{hertz2023dds} injects the target appearance, and two self-similarity losses on UNet self-attention keys regularise structure (S-SSM) and motion (T-SSM).
 
-The paper releases no code and leaves open which decoder layers feed the SSM losses, their weights, whether their gradient is masked, and the numerical precision.
-This project is a \textbf{reproduction} of DreamMotion from scratch on a single 16\,GB GPU, followed by a \textbf{quantitative extension} in which the distillation term is swapped for two alternatives studied in the course: Variational Score Distillation (VSD)~\cite{wang2023prolificdreamer} and the reparametrised-DDIM / inverted-noise variant (SDI)~\cite{lukoianov2024sdi}.
-Our contributions are:
+The paper gives no code, no prompt list, and no SSM weights or layers.
+This project \textbf{reproduces} DreamMotion from scratch under the paper's protocol and \textbf{extends} it by swapping the distillation term for VSD~\cite{wang2023prolificdreamer} and SDI-style inverted noise~\cite{lukoianov2024sdi}. Contributions:
 \begin{itemize}\setlength\itemsep{0pt}
-\item A working re-implementation of V-DDS + S-SSM + T-SSM on Zeroscope~v2~576w~\cite{zeroscope,wang2023modelscope}, evaluated on 14 DAVIS clips with CLIP, LPIPS and a CoTracker3-based motion-fidelity metric against two baselines (\cref{fig:teaser}).
-\item Two findings about the SSM terms the paper does not mention: their gradients underflow in fp16, and once scaled they behave adversarially under the paper's SGD step. A three-part stabiliser makes them usable.
-\item A controlled comparison of DDS, VSD, Delta-VSD and SDI-style noise as the distillation term for video editing, including the negative results.
+\item A re-implementation of V-DDS + S-SSM + T-SSM on Zeroscope~v2~576w~\cite{zeroscope,wang2023modelscope}, evaluated on \nPairs{} DAVIS pairs with the paper's four metrics, against two baselines and with every ablation of the paper (\cref{fig:teaser,tab:main}).
+\item Two implementation issues the paper does not mention, fp16 gradient underflow and adversarial SSM gradients, and a stabiliser that makes the SSM terms usable.
+\item An analysis of why the SSM gain is small here: a ceiling of the whole-frame motion metric under masked editing, measured with an object-region variant of the metric. \todo{strong-edit result.}
+\item A comparison of DDS, VSD and SDI-style noise as the distillation term, including a negative result.
 \end{itemize}
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=\textwidth]{figs/teaser.jpg}
-\caption{\textbf{Qualitative comparison on DAVIS (frame 5 of 8).} DDIM inversion + word swap regenerates the scene (background, fence and rider disappear). TokenFlow keeps the layout but shifts global colour and texture. Our DreamMotion reproduction edits only the object and keeps the rest of the frame pixel-aligned with the source; the camel$\to$horse column shows the DDS over-saturation that motivates the VSD extension in \cref{sec:ext}.}
+\includegraphics[width=\textwidth]{figs/teaser16.jpg}
+\caption{\textbf{Qualitative comparison (frame 9 of 16).} Targets: white swan, zebra, tiger, steam train. DDIM inversion + word swap regenerates the scene (rider, fence and riverbank disappear). TokenFlow keeps the layout but changes background texture and colour. Our DreamMotion reproduction edits only the object and keeps the rest of the frame aligned with the source.}
 \label{fig:teaser}
 \end{figure*}
 
 \section{Related Work}
 \paragraph{Score distillation.}
-SDS~\cite{poole2023dreamfusion} back-propagates the denoising residual $\eps_\theta(\z_t;y)-\eps$ into a differentiable representation. DDS~\cite{hertz2023dds} subtracts the same residual evaluated on a reference image and prompt, cancelling the component that is unrelated to the edit and removing SDS's blur and over-saturation. VSD~\cite{wang2023prolificdreamer} replaces the Gaussian noise $\eps$ by the prediction of a LoRA-tuned copy of the model fitted to the current render; SDI~\cite{lukoianov2024sdi} replaces it by the DDIM-inverted noise of the current render, which turns SDS into a deterministic DDIM-like update. We port the VSD and SDI ideas to the video-editing setting.
-\paragraph{Score distillation for editing.}
-CSD-Edit~\cite{kim2023csd} applies SDS-style editing to images and videos with a consistency term across frames. DreamMotion~\cite{jeong2024dreammotion} is the first to combine DDS with structure/motion regularisers in a video diffusion model; it is the paper we reproduce.
-\paragraph{Inversion and feature-propagation editing.}
-Tune-A-Video~\cite{wu2023tuneavideo} fine-tunes an inflated image model on the clip. TokenFlow~\cite{geyer2024tokenflow} propagates Plug-and-Play~\cite{tumanyan2023pnp} features along nearest-neighbour correspondences of inverted DDIM features. DMT~\cite{yatim2024dmt} introduced the motion-fidelity metric we adopt.
+SDS~\cite{poole2023dreamfusion} back-propagates the denoising residual $\eps_\theta(\z_t;y)-\eps$ into a differentiable representation. DDS~\cite{hertz2023dds} subtracts the residual of a reference image and prompt, cancelling the edit-unrelated component. VSD~\cite{wang2023prolificdreamer} replaces $\eps$ by the prediction of a LoRA fitted to the current render; SDI~\cite{lukoianov2024sdi} replaces it by DDIM-inverted noise.
+\paragraph{Video editing.}
+CSD-Edit~\cite{kim2023csd} applies score distillation to images and videos; DreamMotion~\cite{jeong2024dreammotion} adds structure and motion regularisers in a video diffusion model. Tune-A-Video~\cite{wu2023tuneavideo} fine-tunes an inflated image model; TokenFlow~\cite{geyer2024tokenflow} propagates Plug-and-Play~\cite{tumanyan2023pnp} features along inter-frame correspondences. DMT~\cite{yatim2024dmt} introduced the motion-fidelity metric used by DreamMotion and by us.
 
 \section{Method}
 \label{sec:method}
 \paragraph{Setup.}
-Let $\z^{\mathrm{src}}\in\mathbb{R}^{N\times C\times h\times w}$ be the VAE encoding of the $N$-frame source video and $y^{\mathrm{src}},y^{\mathrm{tgt}}$ the source and target prompts.
-The edited video $\z$ is initialised to $\z^{\mathrm{src}}$ and optimised with plain SGD.
-At each of 200 steps we draw one timestep $t\sim\mathcal{U}(0.05T,0.95T)$ and one Gaussian noise $\eps$, shared by the two branches, and form $\z_t=\sqrt{\bar\alpha_t}\z+\sqrt{1-\bar\alpha_t}\,\eps$ (likewise $\z^{\mathrm{src}}_t$).
-$\eps_\theta$ denotes the classifier-free-guided (scale 9) prediction of the frozen Zeroscope UNet3D.
+Let $\z^{\mathrm{src}}$ be the VAE encoding of the $N$-frame source video and $y^{\mathrm{src}},y^{\mathrm{tgt}}$ the prompts. The edited latent $\z$ starts at $\z^{\mathrm{src}}$ and is optimised with SGD (lr~0.4, 200 steps). Each step draws one $t\sim\mathcal{U}(0.05T,0.95T)$ and one $\eps$ shared by both branches; $\eps_\theta$ is the classifier-free-guided (scale 9) prediction of the frozen Zeroscope UNet3D.
 
 \paragraph{V-DDS.}
-Following DreamMotion Eq.~10 the appearance gradient is
+Following DreamMotion Eq.~10,
 \begin{equation}
 \nabla_{\z}\mathcal{L}_{\mathrm{DDS}}=\m\odot\big[\eps_\theta(\z_t;y^{\mathrm{tgt}},t)-\eps_\theta(\z^{\mathrm{src}}_t;y^{\mathrm{src}},t)\big],
 \label{eq:dds}
 \end{equation}
-with the same unit weighting and normalisation as the official DDS notebook. $\m$ is a per-frame box mask of the edited object from Grounding DINO~\cite{liu2024groundingdino}, so the background receives no gradient.
+with the normalisation of the official DDS code; $\m$ is a per-frame box mask of the edited object from Grounding DINO~\cite{liu2024groundingdino}.
 
 \paragraph{Space-time self-similarity.}
-We hook the key projections $k\in\mathbb{R}^{N\times hw\times d}$ of every decoder self-attention layer (\texttt{attn1.to\_k} of the up blocks) during the conditional forward pass of each branch.
-The spatial self-similarity of frame $n$ is the cosine matrix $S^{(n)}=\hat k^{(n)}\hat k^{(n)\top}\in\mathbb{R}^{hw\times hw}$ and the temporal one is the cosine matrix of the spatially averaged keys, $T=\hat{\bar k}\hat{\bar k}^{\top}\in\mathbb{R}^{N\times N}$, where $\hat\cdot$ is $\ell_2$ normalisation.
-S-SSM and T-SSM are the MSE between these matrices for the edited and the source branch, summed over layers (layers with more than 4096 tokens are skipped for S-SSM); the total loss is $\mathcal{L}_{\mathrm{DDS}}+\lambda_s\mathcal{L}_{S}+\lambda_t\mathcal{L}_{T}$.
-Back-propagating through the UNet needs activation checkpointing and is limited to the conditional branch, which reduces peak memory from 14.5 to 7.3\,GB on 8 frames at $320\times576$.
+We hook the keys $k$ of every decoder self-attention layer during the conditional forward pass of each branch. S-SSM compares the per-frame cosine matrices $\hat k^{(n)}\hat k^{(n)\top}$ of the edited and source branch by MSE, T-SSM the cosine matrix of the spatially averaged keys across frames; the loss is $\mathcal{L}_{\mathrm{DDS}}+\lambda_s\mathcal{L}_{S}+\lambda_t\mathcal{L}_{T}$ with $\lambda_s{=}10^4,\lambda_t{=}10^5$.
+Back-propagating through the UNet uses activation checkpointing on the conditional branch only (peak 11.2\,GB at 16 frames, $320\times576$).
 
 \paragraph{Stabilised SSM (ours).}
-Two problems appear as soon as $\lambda_s,\lambda_t$ are large enough to matter.
-(i)~The raw SSM losses are of order $10^{-3}$ to $10^{-5}$ and their gradients through the fp16 UNet underflow (in a probe the T-SSM gradient was exactly zero); we use dynamic loss scaling (start at $10^6$, halve on overflow).
-(ii)~Once scaled, whenever the RMS of the SSM gradient reaches $\gtrsim 0.3\times$ that of DDS, the SGD step at lr~0.4 turns it into high-frequency noise that also leaks outside the mask (\cref{fig:ssm}); at $\lesssim0.1\times$ it has no effect. No weight or layer subset in a 25-run sweep escaped this.
-We therefore (a)~compute the SSM terms only for $t<0.5T$; (b)~mask their gradient with $\m$; and (c)~clip their gradient RMS to $0.2\times$ the DDS gradient RMS. All three are needed; (c) alone still degrades CLIP-F and LPIPS.
+(i)~The SSM gradients underflow in the fp16 UNet (a probe gave an exactly zero T-SSM gradient); we use dynamic loss scaling.
+(ii)~Once scaled, whenever the SSM gradient reaches ${\gtrsim}0.3\times$ the DDS gradient RMS the SGD step turns it into high-frequency noise that leaks outside the mask (\cref{fig:ssm}); below ${\approx}0.1\times$ it has no effect, and no weight or layer subset in a 25-run sweep avoided this.
+We therefore compute SSM only for $t<0.5T$, mask its gradient with $\m$, and clip its RMS to $0.2\times$ the DDS RMS. A relaxed variant (\emph{IMP}: all $t$, clip $0.5\times$) was selected on 4 held-out DAVIS clips.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=.96\linewidth]{figs/ssm.jpg}
-\caption{\textbf{SSM ablation on \emph{dog}$\to$\emph{wolf}.} The raw S-SSM/T-SSM terms ($\lambda_s{=}10^4,\lambda_t{=}10^5$, loss-scaled) destroy the frame, including the unmasked background. With our stabilisers the edit is clean and slightly closer to the source than V-DDS alone.}
+\caption{\textbf{Unstabilised vs.\ stabilised SSM} (\emph{dog}$\to$\emph{wolf}, from our 8-frame sweep). The raw terms ($\lambda_s{=}10^4,\lambda_t{=}10^5$, loss-scaled) destroy the frame, including the unmasked background; with our stabilisers the edit is clean.}
 \label{fig:ssm}
 \end{figure}
 
-\paragraph{Extension 1: VSD and Delta-VSD.}
-We inject rank-4 LoRA~\cite{hu2022lora} adapters into all attention projections (spatial and temporal) of the UNet3D and, per step, (1)~evaluate the frozen CFG prediction with adapters off, (2)~evaluate the conditional LoRA prediction $\eps_\phi$ with adapters on, (3)~take one AdamW step ($10^{-4}$) on the LoRA denoising loss with the same $(\z_t,\eps,t)$. The VSD gradient is $\m\odot[\eps_\theta(\z_t;y^{\mathrm{tgt}})-\eps_\phi(\z_t;y^{\mathrm{tgt}})]$. Delta-VSD applies this difference to both branches of \cref{eq:dds}, with the LoRA alternately fitted to the target and the source pair.
-Because $\eps_\theta^{\mathrm{cfg}}-\eps_\phi\approx(w-1)(\eps_c-\eps_u)$ is about $w$ times larger than a DDS difference, the paper's lr~0.4 over-steps; we sweep lr and CFG and use \textbf{lr~0.1, CFG~9} in the final runs.
-
-\paragraph{Extension 2: SDI-style inverted noise.}
-Instead of a fresh $\eps$ per step we run a 50-step DDIM inversion of $\z^{\mathrm{src}}$ once, cache the implied noise $\eps^{\mathrm{inv}}_t=(\z^{\mathrm{src}}_t-\sqrt{\bar\alpha_t}\z^{\mathrm{src}})/\sqrt{1-\bar\alpha_t}$ at every $t$, and use it for both branches of \cref{eq:dds}. This is the video-editing analogue of SDI's ``noise from inversion of the current render'', with the source as the render.
+\paragraph{Extension: VSD and SDI-style noise.}
+\emph{VSD}: rank-4 LoRA~\cite{hu2022lora} adapters on all UNet3D attention projections, one AdamW step per iteration on the LoRA denoising loss; the gradient is $\m\odot[\eps_\theta(\z_t;y^{\mathrm{tgt}})-\eps_\phi(\z_t;y^{\mathrm{tgt}})]$. Because this difference is roughly $w{=}9$ times a DDS difference, we lower lr to 0.1.
+\emph{SDI-style}: we DDIM-invert $\z^{\mathrm{src}}$ once (50 steps), cache the implied noise at every $t$, and use it instead of a fresh $\eps$ in both branches of \cref{eq:dds}.
 
 \section{Experiments}
 \label{sec:exp}
 \paragraph{Protocol.}
-Backbone: Zeroscope~v2~576w, fp16. Data: 14 DAVIS~2017 clips~\cite{pont2017davis}, 8 frames at stride~2, $320\times576$, each with one appearance-replacement prompt pair (dog$\to$wolf, horse$\to$zebra, camel$\to$horse, boat$\to$viking ship, man$\to$astronaut, \ldots).
-Hyper-parameters follow the paper's appendix: SGD lr~0.4, 200 steps, CFG~9, $t\sim\mathcal U(0.05,0.95)$; seed 0.
-Hardware: one RTX~5080 (16\,GB); V-DDS takes 90\,s and 4.4\,GB per clip, the full model with SSM back-propagation 3--5\,min and 6.5--9.2\,GB.
-Metrics: CLIP-T (frame--target-prompt similarity)~\cite{radford2021clip}, CLIP-F (adjacent-frame similarity), Frame-LPIPS (adjacent-frame LPIPS~\cite{zhang2018lpips}), LPIPS to source (appearance preservation), and motion fidelity and trajectory error from CoTracker3~\cite{karaev2024cotracker3} tracks on a $20\times20$ grid, computed as in DMT~\cite{yatim2024dmt} (cosine similarity of per-step displacements over moving tracklets, and mean pixel error of corresponding tracks).
-Baselines: TokenFlow (official code, SD~2.1 + PnP) and DDIM inversion with word swap on the same Zeroscope model.
+As in the paper: \nPairs{} text--video pairs, 16 frames at $320\times576$, Zeroscope~v2~576w in fp16. The paper draws its pairs from DAVIS and WebVid but does not list them; we use 26 DAVIS~2017~\cite{pont2017davis} sequences (stride 2) with one appearance edit each, and no WebVid clips. Hyper-parameters as in \cref{sec:method}; IMP was chosen on 4 disjoint DAVIS clips. Seeds: \todo{0--2 for V-DDS, +S-SSM and Full; 0 otherwise}.
+\paragraph{Metrics.}
+The paper's four metrics: Text-Align, the mean CLIP ViT-L/14~\cite{radford2021clip} frame--target-text cosine; Frame-Con, the mean CLIP cosine of adjacent frames; Motion-Fidelity, the DMT~\cite{yatim2024dmt} score on a $55\times55$ CoTracker3~\cite{karaev2024cotracker3} grid; and Frame-LPIPS~\cite{zhang2018lpips} between edited and source frames. The paper does not specify its CLIP model or score scaling, so our Text-Align values are not on its scale (rankings are comparable). We add the trajectory error (px) of corresponding tracks and, for \cref{sec:ceiling}, object-region versions of Motion-Fidelity and trajectory error restricted to grid points inside the frame-0 object mask.
+\paragraph{Baselines.} TokenFlow (official code, SD~2.1 + PnP, 16 frames) and DDIM inversion with word swap on the same Zeroscope model. All methods share the clips and the metric code.
 
 \begin{table*}[t]
 \centering\small
 \setlength{\tabcolsep}{3.5pt}
-\caption{\textbf{Main results on 14 DAVIS clips} (mean over clips). The source row gives the metric floor/ceiling for an untouched video. DreamMotion rows are our reproduction. $\pm$ denotes the std over clips for the two most informative columns.}
+\caption{\textbf{Main results on \nPairs{} DAVIS pairs, 16 frames} (mean over clips; $\pm$ is the std over seeds where several were run). Bold: best non-source value. Text-Align is not on the paper's scale (see text). Paper rows: DreamMotion Table~1 (Zeroscope).}
 \label{tab:main}
-\begin{tabular}{llcccccc}
-\toprule
-& Method & CLIP-T $\uparrow$ & CLIP-F $\uparrow$ & Fr.-LPIPS $\downarrow$ & LPIPS to src $\downarrow$ & Motion fid.\ $\uparrow$ & Track err.\ $\downarrow$ \\
-\midrule
-& Source video (no edit) & 0.229 & 0.966 & 0.148 & 0 & 1 & 0 \\
-\midrule
-\multirow{2}{*}{Baselines}
-& DDIM inversion + word swap & 0.332 & \textbf{0.968} & \textbf{0.118} & 0.545 $\pm$ 0.125 & 0.839 & 14.9 \\
-& TokenFlow~\cite{geyer2024tokenflow} & \textbf{0.339} & 0.967 & 0.133 & 0.373 $\pm$ 0.088 & 0.979 & 3.98 \\
-\midrule
-\multirow{2}{*}{Reproduction}
-& DreamMotion w/o SSM (V-DDS) & 0.299 & 0.961 & 0.147 & 0.178 $\pm$ 0.082 & \textbf{0.985} & 2.60 \\
-& DreamMotion full (stabilised SSM) & 0.299 & 0.961 & 0.148 & 0.169 $\pm$ 0.078 & 0.982 & \textbf{2.22} \\
-\midrule
-\multirow{2}{*}{Extension}
-& VSD, lr 0.1, CFG 9 & 0.301 & 0.953 & 0.158 & \textbf{0.161} $\pm$ 0.059 & 0.980 & 2.67 \\
-& SDI-style inverted noise & 0.268 & 0.942 & 0.156 & 0.269 $\pm$ 0.110 & 0.971 & 3.53 \\
-\bottomrule
-\end{tabular}
+\resizebox{\textwidth}{!}{\input{tables/main}}
 \end{table*}
 
 \subsection{Reproduction}
 \Cref{tab:main} and \cref{fig:teaser} summarise the comparison.
-Our reproduction is the only method that preserves both appearance and motion: LPIPS to source is 0.17 against 0.37 for TokenFlow and 0.55 for DDIM swap, and its CLIP-F and Frame-LPIPS equal those of the untouched source, i.e.\ the edit adds no flicker.
-The motion metric reproduces the paper's central argument numerically: score distillation keeps the source motion (fidelity 0.98, 2\,px error) while DDIM swap loses it (0.84, 15\,px); TokenFlow is close on motion but twice as far from the source in appearance.
-Both baselines score higher on CLIP-T because they re-render the full frame (new backgrounds, missing rider and fence in \emph{horsejump}); CLIP rewards this and the preservation metrics expose it, which is the trade-off DreamMotion is designed around.
-Of the 14 clips, 10 are clean edits; the remaining four (camel, rhino, cows, elephant) show the purple/orange over-saturation typical of SDS-type objectives (\cref{fig:teaser}, \cref{fig:ext}).
+DreamMotion keeps by far the most of the source: Frame-LPIPS \lpFull{} against \lpTf{} for TokenFlow and \lpDdim{} for DDIM swap, the ordering the paper reports (0.304 vs.\ 0.343). Our TokenFlow lands at \lpTf{}, close to the paper's 0.343, which suggests that our baseline and Frame-LPIPS definition match.
+Score distillation also keeps the motion: Motion-Fidelity \mfFull{} and \teFull{}\,px trajectory error, against \mfDdim{} and \teDdim{}\,px for DDIM swap, whose regenerated clips lose rider, fence and riverbank (\cref{fig:teaser}). TokenFlow is equal on motion (\mfTf{}) but twice as far from the source in appearance.
+The baselines score higher on Text-Align because they repaint the whole frame; CLIP rewards this and the preservation metrics expose it, which is the trade-off DreamMotion is designed around. Over-saturation (camel, pigs, flamingo; \cref{fig:ext}) remains the main failure mode of V-DDS.
 
-\paragraph{SSM.}
-The paper's headline claim, that S-SSM/T-SSM markedly improve structure and reduce flicker, is reproduced only in direction.
-With the stabilisers of \cref{sec:method} the full model lowers LPIPS to source by 5\% (0.178$\to$0.169) and trajectory error from 2.60 to 2.22\,px, with CLIP-T, CLIP-F and Frame-LPIPS unchanged; on the two sweep clips it costs 1--7\% CLIP-T.
-Without them the terms are either inert or destructive (\cref{fig:ssm}).
-A plausible reason is that our masked V-DDS already preserves structure, leaving little for the regulariser to fix (the paper does not say whether its DDS gradient is masked); our clips are also shorter (8 vs.\ 16 frames) and the SSM layer/weight choice is ours.
+\begin{table}[t]
+\centering\scriptsize
+\setlength{\tabcolsep}{2pt}
+\caption{\textbf{SSM ablation.} Whole-frame metrics as in \cref{tab:main}; Obj.\ = restricted to the edited object. Right: the paper's Table~3.}
+\label{tab:abl}
+\resizebox{\linewidth}{!}{\input{tables/ablation}}
+\end{table}
+
+\subsection{Ablation: the SSM terms}
+\label{sec:ceiling}
+The paper reports that S-SSM and T-SSM raise Motion-Fidelity from 0.843 (V-DDS only) to 0.926. We reproduce the direction but not the size (\cref{tab:abl}): Full lowers Frame-LPIPS from \lpDds{} to \lpFull{}, on \ssmWins{} of \ssmN{} clips (sign test $p\approx\ssmP$), and trajectory error from \teDds{} to \teFull{}\,px, while Motion-Fidelity stays at \mfDds{}--\mfFull{}. \todo{seed std; IMP vs.\ Full.}
+
+Two factors explain the missing gap. First, our V-DDS is masked, so the background, most of the $55\times55$ grid, is never edited: on our runs the score restricted to background points is \mfbFull{}, and the whole-frame metric sits at a ceiling for every method that leaves the background alone. Restricted to the object, the motion error is much larger (\teoDds{}\,px for V-DDS only) and is where the SSM terms could act. Second, our edits are milder than the paper's (Frame-LPIPS \lpDds{} vs.\ 0.325 for its V-DDS), so V-DDS has less motion to break.
+\todo{Strong-edit analysis: without mask and with a stronger step, does V-DDS lose object motion, and do SSM / IMP recover it? Table from tables/strong.tex.}
 
 \subsection{Extension: swapping the distillation term}
 \label{sec:ext}
 \begin{figure}[t]
 \centering
-\includegraphics[width=.96\linewidth]{figs/ext.jpg}
-\caption{\textbf{Distillation variants (frame 5).} DDS over-saturates on camel, rhino and elephant; VSD at lr~0.1 gives natural colours and sharper geometry on the same clips but a faint halo on \emph{dog}; SDI-style inverted noise collapses strong edits into flat posterised colour blocks.}
+\includegraphics[width=\linewidth]{figs/ext16.jpg}
+\caption{\textbf{Distillation variants (frame 9).} DDS over-saturates on camel, pigs and flamingo; VSD at lr~0.1 gives natural colours on the same clips; SDI-style inverted noise collapses strong edits into posterised colour blocks.}
 \label{fig:ext}
 \end{figure}
-\begin{figure}[t]
-\centering
-\includegraphics[width=\linewidth]{figs/perclip.pdf}
-\caption{\textbf{Per-clip DDS $\to$ VSD (lr 0.1).} Clips sorted by DDS LPIPS to source. VSD helps most on the clips where DDS deviates most (top), and slightly hurts the clips DDS already handles (bottom).}
-\label{fig:perclip}
-\end{figure}
+\paragraph{VSD.} At lr~0.1, VSD has the lowest Frame-LPIPS of all methods (\lpVsd{}) and removes DDS's over-saturation where it occurs (\cref{fig:ext}), at a cost in Text-Align (\taVsd{} vs.\ \taDds{}) and Frame-Con (\fcVsd{} vs.\ \fcDds{}). At the paper's lr~0.4 it over-steps, consistent with its $\sim\!w$ times larger gradient. VSD is complementary to DDS rather than a replacement.
+\paragraph{SDI-style noise.} Inverted noise is worse on every metric (Frame-LPIPS \lpSdi{}, trajectory error \teSdi{}\,px) and collapses strong edits. DDS relies on sharing one \emph{fresh} noise between the branches and averaging over 200 draws, which cancels the prompt-independent error of $\eps_\theta$; fixing the noise per $t$ removes this averaging, so the bias accumulates. SDI also assumes the inverted noise of the \emph{current} render, whereas we invert the source. We report this as a negative result.
 
-\paragraph{VSD.}
-At the paper's lr~0.4 VSD is \emph{more} saturated than DDS with bright halos at the mask border (5-clip subset: CLIP-F 0.939 vs.\ 0.966, LPIPS to source 0.323 vs.\ 0.238), and Delta-VSD is destroyed (0.396) because the LoRA fits both the source and the target pair and cancels the edit direction itself.
-Our explanation is the gradient magnitude argument of \cref{sec:method}: a VSD difference is roughly $w{=}9$ times a DDS difference.
-A sweep on \emph{camel} and \emph{dog} confirms it: lr~0.1 with CFG~9 gives the best trade-off, whereas CFG~3 makes every method too weak at 200 steps.
-On all 14 clips VSD at lr~0.1 has the best appearance preservation of any method (LPIPS to source 0.161) and equal CLIP-T, at a cost of 0.008 CLIP-F.
-\Cref{fig:perclip} shows that the gain is concentrated: on the six clips where DDS over-saturates (camel, rhino, elephant, bear, blackswan, mallard) VSD improves CLIP-T by 0.01--0.04 and LPIPS to source by 0.03--0.08, while on the three cleanest DDS clips (dog, goat, horsejump) it introduces mild flicker (CLIP-F $-$0.03 to $-$0.04). Motion fidelity is unchanged (0.980 vs.\ 0.985).
-VSD is therefore complementary to DDS rather than a replacement; a per-clip or per-timestep switch is the natural next step.
-
-\paragraph{SDI-style noise.}
-The inverted-noise variant is worse on all six metrics and collapses the strong edits (\cref{fig:ext}).
-The mechanism is instructive: DDS obtains its calibration by sharing one \emph{fresh} noise between the two branches at every step and averaging over 200 draws, which cancels the prompt-independent error of $\eps_\theta$. Fixing one noise per $t$ removes this averaging; the same $(\eps^{\mathrm{inv}}_t,t)$ pairs are revisited and their systematic bias accumulates in the latent instead of averaging out. SDI's premise that the inverted noise of the \emph{current} render is the right one also does not hold, since we invert the source rather than the evolving edit. We report this as a negative result.
-
-\paragraph{Caveats.}
-\emph{kite-surf} has a trajectory error of 16--23\,px for every method, including source-vs-source tracking, because CoTracker fails on the sea surface. Each clip uses one prompt and one seed. The paper's numbers are not directly comparable (26 pairs, 16 frames, A100).
+\paragraph{Caveats.} One prompt per clip; DAVIS only (no WebVid); Text-Align not on the paper's scale; Show-1 cascade results of the paper not attempted.
 
 \section{Conclusion}
-We reproduced DreamMotion from scratch on a consumer GPU and confirmed its central claim: optimising the source latent with V-DDS preserves appearance and motion far better than inversion-based editing.
-The self-similarity regularisers are the weak part: they need fp16 loss scaling the paper does not mention and behave adversarially at useful weights; with our timestep restriction, masking and RMS clipping they give a consistent but small gain.
-Replacing DDS by VSD, with the learning rate matched to its larger gradient, fixes over-saturation and yields the best appearance preservation overall at a small flicker cost on easy clips; SDI-style inverted noise breaks the averaging DDS relies on and fails.
-Future work: a per-timestep DDS/VSD hybrid, more prompts and seeds, and 16-frame clips.
+We reproduced DreamMotion from scratch under the paper's protocol. Its central claim holds: optimising the source latent with V-DDS preserves appearance and motion far better than inversion-based editing, and our TokenFlow baseline matches the paper.
+The self-similarity regularisers are the weak part: they need loss scaling and stabilisation the paper does not describe, and then give a consistent but small gain. \todo{conclusion from IMP / strong edit.}
+Replacing DDS by VSD at a matched learning rate fixes over-saturation; SDI-style inverted noise breaks the averaging DDS relies on.
 
 {\small
 \bibliographystyle{ieeenat_fullname}
