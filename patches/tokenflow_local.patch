@@ -1,0 +1,91 @@
+diff --git a/preprocess.py b/preprocess.py
+index 0172b84..dddbe7c 100644
+--- a/preprocess.py
++++ b/preprocess.py
+@@ -8,7 +8,7 @@ from tqdm import tqdm, trange
+ import torch
+ import torch.nn as nn
+ import argparse
+-from torchvision.io import write_video
++from tv_io_shim import write_video
+ from pathlib import Path
+ from util import *
+ import torchvision.transforms as T
+@@ -37,7 +37,7 @@ class Preprocess(nn.Module):
+             print(f'[INFO] using hugging face custom model key: {hf_key}')
+             model_key = hf_key
+         elif self.sd_version == '2.1':
+-            model_key = "stabilityai/stable-diffusion-2-1-base"
++            model_key = "sd2-community/stable-diffusion-2-1-base"
+         elif self.sd_version == '2.0':
+             model_key = "stabilityai/stable-diffusion-2-base"
+         elif self.sd_version == '1.5' or self.sd_version == 'ControlNet':
+@@ -48,12 +48,12 @@ class Preprocess(nn.Module):
+             raise ValueError(f'Stable-diffusion version {self.sd_version} not supported.')
+         self.model_key = model_key
+         # Create model
+-        self.vae = AutoencoderKL.from_pretrained(model_key, subfolder="vae", revision="fp16",
++        self.vae = AutoencoderKL.from_pretrained(model_key, subfolder="vae", 
+                                                  torch_dtype=torch.float16).to(self.device)
+         self.tokenizer = CLIPTokenizer.from_pretrained(model_key, subfolder="tokenizer")
+-        self.text_encoder = CLIPTextModel.from_pretrained(model_key, subfolder="text_encoder", revision="fp16",
++        self.text_encoder = CLIPTextModel.from_pretrained(model_key, subfolder="text_encoder", 
+                                                           torch_dtype=torch.float16).to(self.device)
+-        self.unet = UNet2DConditionModel.from_pretrained(model_key, subfolder="unet", revision="fp16",
++        self.unet = UNet2DConditionModel.from_pretrained(model_key, subfolder="unet", 
+                                                    torch_dtype=torch.float16).to(self.device)
+         self.paths, self.frames, self.latents = self.get_data(opt.data_path, opt.n_frames)
+         
+@@ -287,7 +287,7 @@ class Preprocess(nn.Module):
+ def prep(opt):
+     # timesteps to save
+     if opt.sd_version == '2.1':
+-        model_key = "stabilityai/stable-diffusion-2-1-base"
++        model_key = "sd2-community/stable-diffusion-2-1-base"
+     elif opt.sd_version == '2.0':
+         model_key = "stabilityai/stable-diffusion-2-base"
+     elif opt.sd_version == '1.5' or opt.sd_version == 'ControlNet':
+diff --git a/run_tokenflow_pnp.py b/run_tokenflow_pnp.py
+index 037d4dc..be890c4 100644
+--- a/run_tokenflow_pnp.py
++++ b/run_tokenflow_pnp.py
+@@ -31,7 +31,7 @@ class TokenFlow(nn.Module):
+         sd_version = config["sd_version"]
+         self.sd_version = sd_version
+         if sd_version == '2.1':
+-            model_key = "stabilityai/stable-diffusion-2-1-base"
++            model_key = "sd2-community/stable-diffusion-2-1-base"
+         elif sd_version == '2.0':
+             model_key = "stabilityai/stable-diffusion-2-base"
+         elif sd_version == '1.5':
+diff --git a/run_tokenflow_sdedit.py b/run_tokenflow_sdedit.py
+index 86dc5f7..0e46e73 100644
+--- a/run_tokenflow_sdedit.py
++++ b/run_tokenflow_sdedit.py
+@@ -32,7 +32,7 @@ class TokenFlow(nn.Module):
+         sd_version = config["sd_version"]
+ 
+         if sd_version == '2.1':
+-            model_key = "stabilityai/stable-diffusion-2-1-base"
++            model_key = "sd2-community/stable-diffusion-2-1-base"
+         elif sd_version == '2.0':
+             model_key = "stabilityai/stable-diffusion-2-base"
+         elif sd_version == '1.5':
+diff --git a/util.py b/util.py
+index 0f42884..0811d69 100644
+--- a/util.py
++++ b/util.py
+@@ -5,11 +5,11 @@ import yaml
+ import math
+ 
+ import torchvision.transforms as T
+-from torchvision.io import read_video,write_video
++from tv_io_shim import read_video, write_video
+ import os
+ import random
+ import numpy as np
+-from torchvision.io import write_video
++from tv_io_shim import write_video
+ # from kornia.filters import joint_bilateral_blur
+ from kornia.geometry.transform import remap
+ from kornia.utils.grid import create_meshgrid
