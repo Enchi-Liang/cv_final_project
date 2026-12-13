@@ -63,9 +63,9 @@
 - **強編輯分析**（額外分析，不是論文設定）：拿掉 mask、加大編輯幅度，讓 V-DDS 自己破壞動作，再看 SSM 能不能救回來，
   搭配只算物體區域的動作指標（`scripts/motion_metrics_obj.py`），用來解釋第 2 點。
 
-## ❓ 待組內決定
+## ✅ 組內決定
 
-- Proposal 寫的是 **DAVIS + WebVid**，目前 26 組全部來自 DAVIS。WebVid 要補，還是在報告中註明？
+- **資料只用 DAVIS（2026-12-14 組內確認）**：Proposal 原本寫 DAVIS + WebVid，最後決定 26 組全部使用 DAVIS，不補 WebVid；這點會在報告的 Protocol 和 Caveats 中註明。
 
 ## 方法概要
 

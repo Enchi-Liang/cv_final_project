@@ -7,7 +7,7 @@ are updated when they finish.
 ## Setup
 - Zeroscope v2 576w, `configs/paper16.yaml`: 16 frames @ 320x576, 200 SGD steps, lr 0.4, CFG 9.
 - Data: 26 DAVIS 2017 pairs (`data/davis_pairs16.yaml`), Grounding DINO box masks (`data/davis_masks16`).
-  The proposal lists DAVIS + WebVid; WebVid clips are **not** included.
+  The proposal lists DAVIS + WebVid; the group decided (2026-12-14) to use DAVIS only, no WebVid clips.
 - Validation sweep: 4 DAVIS clips (`data/davis_val16.yaml`), used only to choose IMP.
 - GPU: shared RTX PRO 6000 (96 GB). Jobs run in parallel through `scripts/p16_job.sh`, which has a concurrency gate
   (4 jobs normally, up to 6 when other users leave the GPU idle) and retries on CUDA OOM.
