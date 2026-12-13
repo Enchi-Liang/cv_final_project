@@ -3,6 +3,20 @@
 > 期末專題類別：**[復現]**。原論文：DreamMotion（Jeong et al., ECCV 2024，沒有公開程式碼），我們在 Zeroscope v2 576w 上從零實作。
 > 最後更新：2026-12-13。舊版 README（8 幀、14 段的報告草稿）已移到 [`archive/README_8frame_draft.md`](archive/README_8frame_draft.md)。
 
+![原影片 / 原論文 / 我們的結果：DAVIS blackswan](assets/compare_blackswan.gif)
+
+**同一段 DAVIS 影片（blackswan）的比較**
+- 上排：原論文的原片，以及 DreamMotion 論文的結果（目標「pink swan」）。
+- 下排：我們的原片，以及我們的 Full 結果（目標「white swan」）。
+- 我們把天鵝換掉了，水面、石岸和游泳的動作都留了下來。
+
+閱讀時請注意：
+- 論文這個例子用的是 **Show-1 cascaded** 模型，我們用的是 Zeroscope，目標文字也不一樣，所以這只是定性的參考，不是同條件的比較。
+- 兩邊截取的時段和裁切範圍也不同。
+- 靜態版：[`assets/compare_blackswan.png`](assets/compare_blackswan.png)，產生方式見 `scripts/make_paper_compare.py`。
+- 論文的圖取自作者的[專案頁](https://hyeonho99.github.io/dreammotion/)；論文出處：Jeong et al., *DreamMotion*, ECCV 2024
+  （[arXiv 2403.12002](https://arxiv.org/abs/2403.12002)，CC BY 4.0）。
+
 ## 📌 目前進度
 
 **Proposal 要求的實驗（seed 0）已全部完成**：16 幀、26 組 DAVIS text–video pairs，7 個方法都用同一份資料
