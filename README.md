@@ -25,8 +25,8 @@
 
 - 📄 **報告（4 頁 CVPR 格式）**：[`report/main.pdf`](report/main.pdf)，原始檔 `report/main.tex`（要用 XeLaTeX 編譯）
 - 📊 **完整表格、設定、分析**：[`results/P16_RUN_NOTES.md`](results/P16_RUN_NOTES.md)
-- 🎬 **結果影片**：[Releases](https://github.com/Enchi-Liang/cv_final_project/releases)，解壓後先看 `compare/`，
-  每段影片一支對比影片，包含原片和各個方法。
+- 🎬 **結果影片**（153 MB）：[Release `p16-videos-20261214`](https://github.com/Enchi-Liang/cv_final_project/releases/tag/p16-videos-20261214)，
+  解壓後先看 `compare/`，每段影片一支對比影片，包含原片和全部 11 個方法（含 IMP 和強編輯）。
 
 ## 📊 主要結果（16 幀、26 組 DAVIS）
 

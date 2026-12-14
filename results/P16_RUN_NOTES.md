@@ -119,5 +119,7 @@ scripts/p16_job.sh <job>      # a single job
 ```
 
 ## Videos
-GitHub Release `p16-videos-20261213` on this fork: `p16_videos_20261213.zip` with the input clips, every method's
-edited clip and a labelled comparison grid per clip (`compare/<seq>.mp4`). Rebuild with `scripts/make_share.py`.
+GitHub Release `p16-videos-20261214` on this fork: `p16_videos_20261214.zip` (153 MB) with the input clips, every
+method's edited clip (11 methods incl. IMP and the no-mask strong-edit runs) and a labelled comparison grid per clip
+(`compare/<seq>.mp4`). The older `p16-videos-20261213` has the 8 proposal methods minus IMP. Rebuild with
+`scripts/make_share.py`.

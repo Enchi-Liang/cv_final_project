@@ -26,6 +26,9 @@ METHODS = {  # tag -> label (order = grid order)
     "p16_sdi_s0": "SDI",
     "p16_tokenflow": "TokenFlow",
     "p16_ddim_swap": "DDIM swap",
+    "se_dds": "no mask: V-DDS",   # strong-edit analysis (not the paper setting)
+    "se_full": "no mask: Full",
+    "se_imp": "no mask: IMP",
 }
 p = argparse.ArgumentParser()
 p.add_argument("--tags", nargs="*", default=list(METHODS))
@@ -79,7 +82,7 @@ for c in clips:
                 macro_block_size=8)
     print(seq, len(panels) - 1, "methods", flush=True)
 
-lines = ["DreamMotion reproduction, 16-frame DAVIS results (Zeroscope v2 576w, 576x320, 8 fps, seed 0)",
+lines = ["DreamMotion reproduction, 16-frame DAVIS results (Zeroscope v2 576w, 576x320, 8 fps, seed 0; 'no mask' = strong-edit analysis, not the paper setting)",
          f"generated {datetime.datetime.now():%Y-%m-%d %H:%M}; see results/P16_RUN_NOTES.md in the repo for settings and metrics",
          "", "folders:", "  source/   input clips", "  compare/  labelled grid per clip: source + all methods", ""]
 for t in a.tags:
