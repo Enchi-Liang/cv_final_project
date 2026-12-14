@@ -1,7 +1,7 @@
 # DreamMotion 復現：以時空自相似 Score Distillation 做 Zero-Shot 影片編輯
 
 > 期末專題類別：**[復現]**。原論文：DreamMotion（Jeong et al., ECCV 2024，沒有公開程式碼），我們在 Zeroscope v2 576w 上從零實作。
-> 最後更新：2026-12-13。舊版 README（8 幀、14 段的報告草稿）已移到 [`archive/README_8frame_draft.md`](archive/README_8frame_draft.md)。
+> 最後更新：2026-12-14。舊版 README（8 幀、14 段的報告草稿）已移到 [`archive/README_8frame_draft.md`](archive/README_8frame_draft.md)。
 
 ![原影片 / 原論文 / 我們的結果：DAVIS blackswan](assets/compare_blackswan.gif)
 
@@ -19,24 +19,28 @@
 
 ## 📌 目前進度
 
-**Proposal 要求的實驗（seed 0）已全部完成**：16 幀、26 組 DAVIS text–video pairs，7 個方法都用同一份資料
-（[`data/davis_pairs16.yaml`](data/davis_pairs16.yaml)），四項指標也都用同一支腳本計算
-（`scripts/paper_metrics.py`、`scripts/motion_metrics.py`）。
+**所有實驗都已完成（2026-12-14）**：16 幀、26 組 DAVIS text–video pairs，所有方法用同一份資料
+（[`data/davis_pairs16.yaml`](data/davis_pairs16.yaml)），指標也都用同一套腳本計算
+（`scripts/paper_metrics.py`、`scripts/motion_metrics.py`、`scripts/motion_metrics_obj.py`）。
 
+- 📄 **報告（4 頁 CVPR 格式）**：[`report/main.pdf`](report/main.pdf)，原始檔 `report/main.tex`（要用 XeLaTeX 編譯）
 - 📊 **完整表格、設定、分析**：[`results/P16_RUN_NOTES.md`](results/P16_RUN_NOTES.md)
-- 🎬 **結果影片**（105 MB）：[Release `p16-videos-20261213`](https://github.com/Enchi-Liang/cv_final_project/releases/tag/p16-videos-20261213)
-  解壓後先看 `compare/`，每段影片一支對比影片，包含原片和 7 個方法。
+- 🎬 **結果影片**：[Releases](https://github.com/Enchi-Liang/cv_final_project/releases)，解壓後先看 `compare/`，
+  每段影片一支對比影片，包含原片和各個方法。
 
-## 📊 主要結果（16 幀、26 組 DAVIS、seed 0）
+## 📊 主要結果（16 幀、26 組 DAVIS）
+
+V-DDS only、+S-SSM、Full 是 3 個 seed 的平均 ± 標準差，其他方法只跑 seed 0。
 
 | 方法 | Text-Align ↑ | Frame-Con ↑ | Motion-Fidelity ↑ | Frame-LPIPS ↓ | 軌跡誤差 px ↓ |
 |---|---|---|---|---|---|
 | 原影片（參考） | 0.199 | 0.971 | 1 | 0 | – |
-| V-DDS only | 0.256 | 0.963 | 0.971 | 0.159 | 2.26 |
-| V-DDS + S-SSM | 0.255 | 0.963 | 0.972 | 0.154 | 2.20 |
-| **Full（DreamMotion）** | 0.255 | 0.962 | 0.971 | 0.154 | 2.12 |
+| V-DDS only | 0.256 ± 0.001 | 0.963 | 0.971 | 0.163 ± 0.004 | 2.47 ± 0.42 |
+| V-DDS + S-SSM | 0.255 ± 0.000 | 0.963 | 0.972 | 0.158 ± 0.004 | 2.42 ± 0.39 |
+| **Full（DreamMotion）** | 0.255 ± 0.001 | 0.963 | 0.971 | 0.158 ± 0.004 | 2.54 ± 0.37 |
+| IMP（放寬版 SSM） | 0.255 | 0.962 | 0.972 | 0.148 | 2.36 |
 | VSD（延伸） | 0.249 | 0.957 | 0.970 | 0.149 | 2.63 |
-| SDI（延伸） | 0.227 | 0.959 | 0.957 | 0.285 | 5.90 |
+| SDI（延伸） | 0.227 | 0.959 | 0.956 | 0.285 | 5.90 |
 | TokenFlow | 0.276 | 0.964 | 0.970 | 0.350 | 2.48 |
 | DDIM swap | 0.269 | 0.971 | 0.772 | 0.552 | 37.3 |
 
@@ -47,21 +51,16 @@
 
 ## 🔑 重點
 
-1. **有重現**：DreamMotion 比 TokenFlow 更能保留原片（LPIPS 0.154 vs 0.350），也遠勝 DDIM swap，而且動作保真度不輸。
+1. **有重現**：DreamMotion 比 TokenFlow 更能保留原片（LPIPS 0.158 vs 0.350），也遠勝 DDIM swap，而且動作保真度不輸。
    我們的 TokenFlow 是 0.350，論文是 0.343，代表 baseline 和指標定義都對得上。
-2. **只部分重現**：SSM 的效果方向是對的，26 段裡有 25 段的 LPIPS 下降（符號檢定 p ≈ 8e-7），但幅度很小。論文中
-   V-DDS → Full 的動作保真度是 0.843 → 0.926，我們的 V-DDS 單獨就已經 0.971，出現天花板效應。可能的原因有三個：
-   - 有 mask；
-   - 編輯幅度小（LPIPS 0.15，論文約 0.30）；
-   - 全畫面的指標被沒編輯到的背景主導（只算背景約 0.9998）。
-3. **延伸實驗**：VSD 最接近原片，但邊緣有雜訊；SDI 明顯比 DDS 差。
-
-## ⏳ 還在跑（預計 2026-12-14 中午前後完成）
-
-- Full / V-DDS only / V-DDS + S-SSM 的 seed 1–2，完成後會給 mean ± std。
-- **IMP**（額外分析）：放寬我們加的 SSM 穩定化限制，只跑 seed 0，看 SSM 的效果是不是被這些限制壓住了。
-- **強編輯分析**（額外分析，不是論文設定）：拿掉 mask、加大編輯幅度，讓 V-DDS 自己破壞動作，再看 SSM 能不能救回來，
-  搭配只算物體區域的動作指標（`scripts/motion_metrics_obj.py`），用來解釋第 2 點。
+2. **只部分重現**：SSM 的效果方向是對的，3 個 seed 平均後 26 段全部 LPIPS 下降（符號檢定 p ≈ 3e-8），但只降約 3%；
+   動作指標沒有顯著改善（軌跡誤差 17/26 段下降，p = 0.17）。論文中 V-DDS → Full 的動作保真度是 0.843 → 0.926，
+   我們的 V-DDS 單獨就已經 0.971。
+3. **為什麼重現不出大的 SSM 效果（強編輯分析）**：拿掉 mask 後，V-DDS 的編輯強度跟論文相當（LPIPS 0.351，論文 0.325），
+   但動作保真度仍是 0.966，沒有像論文那樣掉到 0.843。這時 SSM 的幫助變明顯：IMP 讓 LPIPS 降到 0.294、
+   物體區域軌跡誤差從 10.8 降到 9.1 px（約 16%，22/26 段，p ≈ 5e-4），但動作保真度不變。
+   結論：在我們的實作裡 V-DDS 本身不會破壞動作，所以 SSM 沒有東西可以「救」；它的作用比較像保留結構的正則項，編輯越強越有用。
+4. **延伸實驗**：VSD（lr 0.1）最接近原片，也修掉了 DDS 的過飽和；SDI 每項指標都比 DDS 差。
 
 ## ✅ 組內決定
 

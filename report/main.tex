@@ -37,7 +37,7 @@ Group 18, National Yang Ming Chiao Tung University}
 DreamMotion~\cite{jeong2024dreammotion} edits the appearance of a real video with a frozen text-to-video diffusion model: the video latent is optimised with a video Delta Denoising Score (V-DDS), while space-time self-similarity losses on decoder self-attention features (S-SSM, T-SSM) keep the structure and motion of the source.
 The paper releases no code. We re-implement it on Zeroscope~v2 and follow its protocol: \nPairs{} text--video pairs, 16 frames, and its four metrics (Text-Align, Frame-Con, Motion-Fidelity, Frame-LPIPS), against TokenFlow and DDIM inversion with word swap.
 The paper's main claim reproduces: DreamMotion preserves the source far better than both baselines (Frame-LPIPS \lpFull{} vs.\ \lpTf{} for TokenFlow and \lpDdim{} for DDIM swap) without losing motion, and our TokenFlow matches the paper's (\lpTf{} vs.\ 0.343).
-The ablation reproduces only in direction: the SSM terms need stabilisation the paper does not describe, and then lower Frame-LPIPS on \ssmWins{} of \ssmN{} clips but by a few percent, while the paper's large motion-fidelity gain does not appear because V-DDS alone already scores \mfDds{}. \todo{one sentence on the IMP / strong-edit outcome.}
+The ablation reproduces only in direction: the SSM terms need stabilisation the paper does not describe, and then lower Frame-LPIPS on all \ssmN{} clips (3 seeds) but by a few percent, while the paper's large motion-fidelity gain does not appear because V-DDS alone already scores \mfDds{}. Even with unmasked edits as strong as the paper's, V-DDS keeps Motion-Fidelity at \mfSeDds{}; there the SSM terms cut Frame-LPIPS and object trajectory error by about 16\%, but the motion-fidelity gap they are meant to close does not arise.
 As an extension we replace V-DDS by VSD, which removes DDS's over-saturation, and by SDI-style inverted noise, which fails.
 \end{abstract}
 
@@ -51,7 +51,7 @@ This project \textbf{reproduces} DreamMotion from scratch under the paper's prot
 \begin{itemize}\setlength\itemsep{0pt}
 \item A re-implementation of V-DDS + S-SSM + T-SSM on Zeroscope~v2~576w~\cite{zeroscope,wang2023modelscope}, evaluated on \nPairs{} DAVIS pairs with the paper's four metrics, against two baselines and with every ablation of the paper (\cref{fig:teaser,tab:main}).
 \item Two implementation issues the paper does not mention, fp16 gradient underflow and adversarial SSM gradients, and a stabiliser that makes the SSM terms usable.
-\item An analysis of why the SSM gain is small here: a ceiling of the whole-frame motion metric under masked editing, measured with an object-region variant of the metric. \todo{strong-edit result.}
+\item An analysis of why the SSM gain is small here, with object-region motion metrics and unmasked edits of the paper's strength: V-DDS alone does not break motion in our implementation, so there is little for SSM to recover.
 \item A comparison of DDS, VSD and SDI-style noise as the distillation term, including a negative result.
 \end{itemize}
 
@@ -104,7 +104,7 @@ We therefore compute SSM only for $t<0.5T$, mask its gradient with $\m$, and cli
 \section{Experiments}
 \label{sec:exp}
 \paragraph{Protocol.}
-As in the paper: \nPairs{} text--video pairs, 16 frames at $320\times576$, Zeroscope~v2~576w in fp16. The paper draws its pairs from DAVIS and WebVid but does not list them; we use 26 DAVIS~2017~\cite{pont2017davis} sequences (stride 2) with one appearance edit each, and no WebVid clips. This differs from our proposal, which planned pairs from both DAVIS and WebVid; we dropped WebVid because the paper's WebVid clips are unknown, so all methods are evaluated on one public, reproducible set. Hyper-parameters as in \cref{sec:method}; IMP was chosen on 4 disjoint DAVIS clips. Seeds: \todo{0--2 for V-DDS, +S-SSM and Full; 0 otherwise}.
+As in the paper: \nPairs{} text--video pairs, 16 frames at $320\times576$, Zeroscope~v2~576w in fp16. The paper draws its pairs from DAVIS and WebVid but does not list them; we use 26 DAVIS~2017~\cite{pont2017davis} sequences (stride 2) with one appearance edit each, and no WebVid clips. This differs from our proposal, which planned pairs from both DAVIS and WebVid; we dropped WebVid because the paper's WebVid clips are unknown, so all methods are evaluated on one public, reproducible set. Hyper-parameters as in \cref{sec:method}; IMP was chosen on 4 disjoint DAVIS clips. Seeds 0--2 for V-DDS, +S-SSM and Full; seed 0 otherwise.
 \paragraph{Metrics.}
 The paper's four metrics: Text-Align, the mean CLIP ViT-L/14~\cite{radford2021clip} frame--target-text cosine; Frame-Con, the mean CLIP cosine of adjacent frames; Motion-Fidelity, the DMT~\cite{yatim2024dmt} score on a $55\times55$ CoTracker3~\cite{karaev2024cotracker3} grid; and Frame-LPIPS~\cite{zhang2018lpips} between edited and source frames. The paper does not specify its CLIP model or score scaling, so our Text-Align values are not on its scale (rankings are comparable). We add the trajectory error (px) of corresponding tracks and, for \cref{sec:ceiling}, object-region versions of Motion-Fidelity and trajectory error restricted to grid points inside the frame-0 object mask.
 \paragraph{Baselines.} TokenFlow (official code, SD~2.1 + PnP, 16 frames) and DDIM inversion with word swap on the same Zeroscope model. All methods share the clips and the metric code.
@@ -121,22 +121,30 @@ The paper's four metrics: Text-Align, the mean CLIP ViT-L/14~\cite{radford2021cl
 \Cref{tab:main} and \cref{fig:teaser} summarise the comparison.
 DreamMotion keeps by far the most of the source: Frame-LPIPS \lpFull{} against \lpTf{} for TokenFlow and \lpDdim{} for DDIM swap, the ordering the paper reports (0.304 vs.\ 0.343). Our TokenFlow lands at \lpTf{}, close to the paper's 0.343, which suggests that our baseline and Frame-LPIPS definition match.
 Score distillation also keeps the motion: Motion-Fidelity \mfFull{} and \teFull{}\,px trajectory error, against \mfDdim{} and \teDdim{}\,px for DDIM swap, whose regenerated clips lose rider, fence and riverbank (\cref{fig:teaser}). TokenFlow is equal on motion (\mfTf{}) but twice as far from the source in appearance.
-The baselines score higher on Text-Align because they repaint the whole frame; CLIP rewards this and the preservation metrics expose it, which is the trade-off DreamMotion is designed around. Over-saturation (camel, pigs, flamingo; \cref{fig:ext}) remains the main failure mode of V-DDS.
+The baselines score higher on Text-Align because they repaint the whole frame. Over-saturation (camel, pigs, flamingo; \cref{fig:ext}) remains the main failure mode of V-DDS.
 
 \begin{table}[t]
 \centering\scriptsize
 \setlength{\tabcolsep}{2pt}
-\caption{\textbf{SSM ablation.} Whole-frame metrics as in \cref{tab:main}; Obj.\ = restricted to the edited object. Right: the paper's Table~3.}
+\caption{\textbf{SSM ablation} (mean $\pm$ std over 3 seeds; IMP seed 0). Obj.\ = grid points on the edited object. Paper MF: Motion-Fidelity in the paper's Table~3.}
 \label{tab:abl}
 \resizebox{\linewidth}{!}{\input{tables/ablation}}
 \end{table}
 
 \subsection{Ablation: the SSM terms}
 \label{sec:ceiling}
-The paper reports that S-SSM and T-SSM raise Motion-Fidelity from 0.843 (V-DDS only) to 0.926. We reproduce the direction but not the size (\cref{tab:abl}): Full lowers Frame-LPIPS from \lpDds{} to \lpFull{}, on \ssmWins{} of \ssmN{} clips (sign test $p\approx\ssmP$), and trajectory error from \teDds{} to \teFull{}\,px, while Motion-Fidelity stays at \mfDds{}--\mfFull{}. \todo{seed std; IMP vs.\ Full.}
+The paper reports that S-SSM and T-SSM raise Motion-Fidelity from 0.843 (V-DDS only) to 0.926. We reproduce the direction but not the size (\cref{tab:abl}). Averaged over 3 seeds, Full lowers Frame-LPIPS from \lpDds{} to \lpFull{} on all \ssmN{} clips (sign test $p\approx\ssmP$), but Motion-Fidelity stays at \mfDds{}--\mfFull{} and trajectory error does not improve significantly (lower on \ssmTrackWins{}/\ssmN{} clips, $p{=}\ssmTrackP$; object region \ssmObjWins{}/\ssmN{}, $p{=}\ssmObjP$). The relaxed IMP setting goes further, Frame-LPIPS \lpImp{} and object trajectory error \teoImp{} vs.\ \teoDds{}\,px (lower on \impObjWins{}/\ssmN{} clips, $p\approx\impObjP$), still without moving Motion-Fidelity.
 
-Two factors explain the missing gap. First, our V-DDS is masked, so the background, most of the $55\times55$ grid, is never edited: on our runs the score restricted to background points is \mfbFull{}, and the whole-frame metric sits at a ceiling for every method that leaves the background alone. Restricted to the object, the motion error is much larger (\teoDds{}\,px for V-DDS only) and is where the SSM terms could act. Second, our edits are milder than the paper's (Frame-LPIPS \lpDds{} vs.\ 0.325 for its V-DDS), so V-DDS has less motion to break.
-\todo{Strong-edit analysis: without mask and with a stronger step, does V-DDS lose object motion, and do SSM / IMP recover it? Table from tables/strong.tex.}
+\paragraph{Why the gap is missing.} Our V-DDS is masked, so the background, most of the $55\times55$ grid, is barely edited (background-only Motion-Fidelity \mfbDds{}), and our edits are milder than the paper's (Frame-LPIPS \lpDds{} vs.\ 0.325). Restricting the metric to the object does not lift the ceiling (object Motion-Fidelity \mfoDds{}); only the object trajectory error (\teoDds{}\,px) separates methods.
+To test the second factor we re-ran V-DDS, Full and IMP on all clips \emph{without} mask (\cref{tab:strong}); larger steps (lr~1.6) destroyed the held-out videos (Frame-LPIPS ${>}0.6$, lower Text-Align), so we kept lr~0.4. Unmasked V-DDS reaches the paper's edit strength (Frame-LPIPS \lpSeDds{} vs.\ 0.325), yet its Motion-Fidelity is \mfSeDds{}, not 0.843. Here the SSM terms matter more: IMP lowers Frame-LPIPS to \lpSeImp{} (all \ssmN{} clips) and object trajectory error from \teoSeDds{} to \teoSeImp{}\,px (\seImpObjWins{}/\ssmN{}, $p\approx\seImpObjP$), while Motion-Fidelity is unchanged (higher on only \seImpMfWins{}/\ssmN{} clips). In our implementation V-DDS alone does not break motion the way the paper's V-DDS-only row suggests, so the large motion gain cannot be reproduced; the SSM terms act as a structure-preservation regulariser whose benefit grows with edit strength.
+
+\begin{table}[t]
+\centering\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\caption{\textbf{Strong edits} (no mask, lr~0.4, seed 0, \nPairs{} pairs), with masked V-DDS for reference.}
+\label{tab:strong}
+\resizebox{\linewidth}{!}{\input{tables/strong}}
+\end{table}
 
 \subsection{Extension: swapping the distillation term}
 \label{sec:ext}
@@ -146,14 +154,14 @@ Two factors explain the missing gap. First, our V-DDS is masked, so the backgrou
 \caption{\textbf{Distillation variants (frame 9).} DDS over-saturates on camel, pigs and flamingo; VSD at lr~0.1 gives natural colours on the same clips; SDI-style inverted noise collapses strong edits into posterised colour blocks.}
 \label{fig:ext}
 \end{figure}
-\paragraph{VSD.} At lr~0.1, VSD has the lowest Frame-LPIPS of all methods (\lpVsd{}) and removes DDS's over-saturation where it occurs (\cref{fig:ext}), at a cost in Text-Align (\taVsd{} vs.\ \taDds{}) and Frame-Con (\fcVsd{} vs.\ \fcDds{}). At the paper's lr~0.4 it over-steps, consistent with its $\sim\!w$ times larger gradient. VSD is complementary to DDS rather than a replacement.
-\paragraph{SDI-style noise.} Inverted noise is worse on every metric (Frame-LPIPS \lpSdi{}, trajectory error \teSdi{}\,px) and collapses strong edits. DDS relies on sharing one \emph{fresh} noise between the branches and averaging over 200 draws, which cancels the prompt-independent error of $\eps_\theta$; fixing the noise per $t$ removes this averaging, so the bias accumulates. SDI also assumes the inverted noise of the \emph{current} render, whereas we invert the source. We report this as a negative result.
+\paragraph{VSD.} At lr~0.1, VSD has the lowest Frame-LPIPS of all methods (\lpVsd{}) and removes DDS's over-saturation where it occurs (\cref{fig:ext}), at a cost in Text-Align (\taVsd{} vs.\ \taDds{}) and Frame-Con (\fcVsd{} vs.\ \fcDds{}). At the paper's lr~0.4 it over-steps, consistent with its $\sim\!w$ times larger gradient.
+\paragraph{SDI-style noise.} Inverted noise is worse on every metric (Frame-LPIPS \lpSdi{}, trajectory error \teSdi{}\,px) and collapses strong edits. DDS relies on sharing one \emph{fresh} noise between the branches and averaging over 200 draws, which cancels the prompt-independent error of $\eps_\theta$; fixing the noise per $t$ removes this averaging, so the bias accumulates. SDI also assumes the inverted noise of the \emph{current} render, whereas we invert the source.
 
 \paragraph{Caveats.} One prompt per clip; DAVIS only (no WebVid); Text-Align not on the paper's scale; Show-1 cascade results of the paper not attempted.
 
 \section{Conclusion}
-We reproduced DreamMotion from scratch under the paper's protocol. Its central claim holds: optimising the source latent with V-DDS preserves appearance and motion far better than inversion-based editing, and our TokenFlow baseline matches the paper.
-The self-similarity regularisers are the weak part: they need loss scaling and stabilisation the paper does not describe, and then give a consistent but small gain. \todo{conclusion from IMP / strong edit.}
+We reproduced DreamMotion from scratch under the paper's protocol. Its central claim holds: optimising the source latent with V-DDS preserves appearance and motion far better than inversion-based editing.
+The self-similarity regularisers are the weak part: they need loss scaling and stabilisation the paper does not describe, and then give a consistent but small gain in preservation, which grows to about 16\% for unmasked edits; the paper's large motion-fidelity gain does not reproduce because our V-DDS alone does not break motion.
 Replacing DDS by VSD at a matched learning rate fixes over-saturation; SDI-style inverted noise breaks the averaging DDS relies on.
 
 {\small

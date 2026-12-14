@@ -1,10 +1,10 @@
-\begin{tabular}{lccccc|cc}
+\begin{tabular}{lcccc|c}
 \toprule
-& \multicolumn{5}{c|}{Ours (26 pairs, whole frame)} & \multicolumn{2}{c}{Paper} \\
-Variant & seeds & Frame-LPIPS $\downarrow$ & Motion-Fid.\ $\uparrow$ & Obj.\ MF $\uparrow$ & Obj.\ track err.\ $\downarrow$ & Motion-Fid. & Frame-LPIPS \\
+Variant & Frame-LPIPS $\downarrow$ & Motion-Fid.\ $\uparrow$ & Track err.\ $\downarrow$ & Obj.\ track err.\ $\downarrow$ & Paper MF \\
 \midrule
-V-DDS only & 1 & 0.159 & 0.971 & -- & -- & 0.843 & 0.325 \\
-V-DDS + S-SSM & 1 & 0.154 & 0.972 & -- & -- & 0.901 & 0.319 \\
-Full & 1 & 0.154 & 0.971 & -- & -- & 0.926 & 0.304 \\
+V-DDS only & 0.163\,$\pm$\,0.004 & 0.971\,$\pm$\,0.000 & 2.47\,$\pm$\,0.42 & 9.01\,$\pm$\,0.21 & 0.843 \\
+V-DDS + S-SSM & 0.158\,$\pm$\,0.004 & 0.972\,$\pm$\,0.000 & 2.42\,$\pm$\,0.39 & 8.66\,$\pm$\,0.43 & 0.901 \\
+Full & 0.158\,$\pm$\,0.004 & 0.971\,$\pm$\,0.000 & 2.54\,$\pm$\,0.37 & 8.82\,$\pm$\,0.17 & 0.926 \\
+IMP (relaxed SSM) & 0.148 & 0.972 & 2.36 & 8.43 & -- \\
 \bottomrule
 \end{tabular}

@@ -7,9 +7,9 @@
 \multirow{2}{*}{Baselines} & DDIM inversion + word swap & 1 & 0.269 & \textbf{0.971} & 0.772 & 0.552 & 37.30 \\
  & TokenFlow~\cite{geyer2024tokenflow} & 1 & \textbf{0.276} & 0.964 & 0.970 & 0.350 & 2.48 \\
 \midrule
-\multirow{3}{*}{Reproduction} & V-DDS only (w/o SSM) & 1 & 0.256 & 0.963 & 0.971 & 0.159 & 2.26 \\
- & V-DDS + S-SSM & 1 & 0.255 & 0.963 & \textbf{0.972} & 0.154 & 2.20 \\
- & Full (V-DDS + S/T-SSM) & 1 & 0.255 & 0.961 & 0.971 & 0.154 & \textbf{2.12} \\
+\multirow{3}{*}{Reproduction} & V-DDS only (w/o SSM) & 3 & 0.256\,$\pm$\,0.001 & 0.963\,$\pm$\,0.000 & 0.971\,$\pm$\,0.000 & 0.163\,$\pm$\,0.004 & 2.47\,$\pm$\,0.42 \\
+ & V-DDS + S-SSM & 3 & 0.255\,$\pm$\,0.000 & 0.963\,$\pm$\,0.001 & \textbf{0.972\,$\pm$\,0.000} & 0.158\,$\pm$\,0.004 & \textbf{2.42\,$\pm$\,0.39} \\
+ & Full (V-DDS + S/T-SSM) & 3 & 0.255\,$\pm$\,0.001 & 0.963\,$\pm$\,0.002 & 0.971\,$\pm$\,0.000 & 0.158\,$\pm$\,0.004 & 2.54\,$\pm$\,0.37 \\
 \midrule
 \multirow{2}{*}{Extension} & VSD (lr 0.1) & 1 & 0.249 & 0.957 & 0.970 & \textbf{0.149} & 2.63 \\
  & SDI-style inverted noise & 1 & 0.227 & 0.959 & 0.956 & 0.285 & 5.90 \\

@@ -90,46 +90,59 @@ L += ["\\bottomrule", "\\end{tabular}"]
 
 # ---------------- Table 2: ablation ----------------
 ABL = [("V-DDS only", "p16_dds", "w/o S-SSM + T-SSM"), ("V-DDS + S-SSM", "p16_sssm", "w/o T-SSM"),
-       ("Full", "p16_full", "DreamMotion (full)"), ("Full, relaxed SSM (IMP)", "p16_imp", None)]
-L = ["\\begin{tabular}{lccccc|cc}", "\\toprule",
-     "& \\multicolumn{5}{c|}{Ours (26 pairs, whole frame)} & \\multicolumn{2}{c}{Paper} \\\\",
-     "Variant & seeds & Frame-LPIPS $\\downarrow$ & Motion-Fid.\\ $\\uparrow$ & Obj.\\ MF $\\uparrow$ & Obj.\\ track err.\\ $\\downarrow$ & Motion-Fid. & Frame-LPIPS \\\\",
+       ("Full", "p16_full", "DreamMotion (full)"), ("IMP (relaxed SSM)", "p16_imp", None)]
+L = ["\\begin{tabular}{lcccc|c}", "\\toprule",
+     "Variant & Frame-LPIPS $\\downarrow$ & Motion-Fid.\\ $\\uparrow$ & Track err.\\ $\\downarrow$ & Obj.\\ track err.\\ $\\downarrow$ & Paper MF \\\\",
      "\\midrule"]
 for name, fam, pk in ABL:
     if not tags(fam):
         continue
     p = PAPER.get(pk) if pk else None
-    L.append(f"{name} & {seeds(fam)} & {fmt(fam, 'lp')} & {fmt(fam, 'mf')} & {fmt(fam, 'mfo')} & {fmt(fam, 'teo', 2)} & "
-             + (f"{p[2]:.3f} & {p[3]:.3f}" if p else "-- & --") + " \\\\")
+    L.append(f"{name} & {fmt(fam, 'lp')} & {fmt(fam, 'mf')} & {fmt(fam, 'te', 2)} & {fmt(fam, 'teo', 2)} & "
+             + (f"{p[2]:.3f}" if p else "--") + " \\\\")
 L += ["\\bottomrule", "\\end{tabular}"]
 (OUT / "ablation.tex").write_text("\n".join(L) + "\n")
 
 # ---------------- Table 3: strong edit ----------------
-STRONG = [("V-DDS only", "se_dds"), ("Full", "se_full"), ("Full, relaxed SSM (IMP)", "se_imp")]
+STRONG = [("V-DDS only", "se_dds"), ("Full", "se_full"), ("IMP (relaxed SSM)", "se_imp")]
 if any(tags(f) for _, f in STRONG):
-    L = ["\\begin{tabular}{lccccc}", "\\toprule",
-         "Variant (no mask) & Text-Align $\\uparrow$ & Frame-LPIPS $\\downarrow$ & Motion-Fid.\\ $\\uparrow$ & Obj.\\ MF $\\uparrow$ & Obj.\\ track err.\\ $\\downarrow$ \\\\",
+    L = ["\\begin{tabular}{lcccc}", "\\toprule",
+         "No mask & Text-Align $\\uparrow$ & Frame-LPIPS $\\downarrow$ & Motion-Fid.\\ $\\uparrow$ & Obj.\\ track err.\\ $\\downarrow$ \\\\",
          "\\midrule"]
     for name, fam in STRONG:
         if tags(fam):
-            L.append(f"{name} & {fmt(fam, 'ta')} & {fmt(fam, 'lp')} & {fmt(fam, 'mf')} & {fmt(fam, 'mfo')} & {fmt(fam, 'teo', 2)} \\\\")
-    L += ["\\midrule", f"Masked V-DDS only (Table 1) & {fmt('p16_dds', 'ta')} & {fmt('p16_dds', 'lp')} & {fmt('p16_dds', 'mf')} & {fmt('p16_dds', 'mfo')} & {fmt('p16_dds', 'teo', 2)} \\\\",
+            L.append(f"{name} & {fmt(fam, 'ta')} & {fmt(fam, 'lp')} & {fmt(fam, 'mf')} & {fmt(fam, 'teo', 2)} \\\\")
+    L += ["\\midrule", f"V-DDS only, masked & {fmt('p16_dds', 'ta')} & {fmt('p16_dds', 'lp')} & {fmt('p16_dds', 'mf')} & {fmt('p16_dds', 'teo', 2)} \\\\",
           "\\bottomrule", "\\end{tabular}"]
     (OUT / "strong.tex").write_text("\n".join(L) + "\n")
 
 
 # ---------------- numbers for the text ----------------
-def per_clip(tag, pre, key):
-    fn = R / f"{pre}{tag}.csv"
-    return {r["seq"]: float(r[key]) for r in csv.DictReader(open(fn))} if fn.exists() else {}
+def per_clip(fam, pre, key):
+    """per-clip value averaged over the family's seeds"""
+    d = {}
+    for t in tags(fam):
+        fn = R / f"{pre}{t}.csv"
+        if fn.exists():
+            for r in csv.DictReader(open(fn)):
+                d.setdefault(r["seq"], []).append(float(r[key]))
+    return {k: st.mean(v) for k, v in d.items()}
 
 
-a, b = per_clip("p16_full_s0", "paper_", "lpips_src"), per_clip("p16_dds_s0", "paper_", "lpips_src")
-wins = sum(a[s] < b[s] for s in a if s in b); n = len([s for s in a if s in b])
-p = sum(math.comb(n, k) for k in range(max(wins, n - wins), n + 1)) / 2 ** n * 2 if n else float("nan")
-mb = per_clip("p16_full_s0", "motionobj_", "mf_bg")
+def sign(a_fam, b_fam, pre, key):
+    """two-sided sign test that a < b per clip; returns (wins, n, p as LaTeX)"""
+    a, b = per_clip(a_fam, pre, key), per_clip(b_fam, pre, key)
+    common = [s for s in a if s in b]; n = len(common); w = sum(a[s] < b[s] for s in common)
+    if not n:
+        return "??", "??", "??"
+    p = min(1.0, 2 * sum(math.comb(n, k) for k in range(max(w, n - w), n + 1)) / 2 ** n)
+    m, e = f"{p:.0e}".split("e")
+    return str(w), str(n), (f"{p:.2f}" if p >= 0.01 else f"{int(m)}\\times10^{{{int(e)}}}")
+
+
+wins, n, p = sign("p16_full", "p16_dds", "paper_", "lpips_src")
 macros = {
-    "nPairs": "26", "ssmWins": str(wins), "ssmN": str(n), "ssmP": f"{p:.0e}".replace("e-0", "e-").replace("e-", "\\times10^{-") + "}",
+    "nPairs": "26", "ssmWins": wins, "ssmN": n, "ssmP": p,
     "srcTA": f"{col(R / 'paper_p16_full_s0.csv', 'src_text_align'):.3f}",
 }
 for fam, key in [("p16_full", "Full"), ("p16_dds", "Dds"), ("p16_sssm", "Sssm"), ("p16_imp", "Imp"), ("p16_tokenflow", "Tf"),
@@ -137,6 +150,14 @@ for fam, key in [("p16_full", "Full"), ("p16_dds", "Dds"), ("p16_sssm", "Sssm"),
     for m in ("ta", "fc", "mf", "lp", "te", "mfo", "teo", "mfb"):
         v = metric(fam, m)[0]
         macros[f"{m}{key}"] = ("\\textcolor{red}{??}" if v is None else f"{v:.2f}" if m in ("te", "teo") else f"{v:.3f}")
+for name, a_, b_, pre, key in [("ssmTrack", "p16_full", "p16_dds", "motion_", "track_err_px"),
+                               ("ssmObj", "p16_full", "p16_dds", "motionobj_", "track_err_obj"),
+                               ("impObj", "p16_imp", "p16_dds", "motionobj_", "track_err_obj"),
+                               ("seImpLp", "se_imp", "se_dds", "paper_", "lpips_src"),
+                               ("seImpObj", "se_imp", "se_dds", "motionobj_", "track_err_obj"),
+                               ("seImpMf", "se_dds", "se_imp", "motion_", "mf_dmt")]:  # last: wins = clips where IMP has higher MF
+    w_, n_, p_ = sign(a_, b_, pre, key)
+    macros[f"{name}Wins"], macros[f"{name}P"] = w_, p_
 (OUT / "numbers.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in macros.items()))
 print("wrote", sorted(p.name for p in OUT.glob("*.tex")))
-print(f"SSM sign test: Full < V-DDS LPIPS in {wins}/{n} clips, p={p:.1e}")
+print(f"SSM sign test (seed-averaged): Full < V-DDS LPIPS in {wins}/{n} clips, p={p}")
